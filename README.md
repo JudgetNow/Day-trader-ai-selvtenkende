@@ -1,0 +1,1 @@
+# Day-trader-ai-selvtenkende
