@@ -1,0 +1,104 @@
+name: ai-day-trader
+
+# Børstid er 9:30-16:00 New York. Cron er i UTC og dekker både sommer- og vintertid; boten sjekker selv
+# Alpacas kalender (helligdager, halve dager) og avslutter hvis det ikke er noe å gjøre.
+# En jobb kan maks gå 6 timer, så dagen dekkes av to jobber etter hverandre (concurrency lar dem vente på tur).
+on:
+  schedule:
+    - cron: "10 13 * * 1-5"
+    - cron: "10 14 * * 1-5"
+    - cron: "5 19 * * 1-5"
+    - cron: "5 20 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Bare analyser og logg, ikke send ordre"
+        type: boolean
+        default: true
+      one_round:
+        description: "Kjør én runde nå og avslutt (test)"
+        type: boolean
+        default: true
+  push:
+    branches: [claude/keen-galileo-k12jt3]
+    paths: ["bot/**", ".github/workflows/trader.yml"]
+
+concurrency:
+  group: ai-day-trader
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # bare for å lagre dry-run-rapporten på test-grenen
+  issues: write     # varsler til deg som GitHub-issue
+
+jobs:
+  trade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Dagens dato (New York)
+        id: day
+        run: echo "day=$(TZ=America/New_York date +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Hent dagens state (tokens brukt, dagsstopp)
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: state-${{ steps.day.outputs.day }}-${{ github.run_id }}
+          restore-keys: state-${{ steps.day.outputs.day }}-
+
+      - name: Kjør boten
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Ekte paper-handel bare når repo-variabelen PAPER_TRADING_CONFIRMED er "true" (settes etter at saldoen er bekreftet).
+          DRY_RUN: ${{ (github.event_name == 'push' || vars.PAPER_TRADING_CONFIRMED != 'true' || (github.event_name == 'workflow_dispatch' && inputs.dry_run)) && 'true' || 'false' }}
+          ONE_ROUND: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.one_round)) && 'true' || 'false' }}
+        run: python -m bot.main
+
+      - name: Lagre dagens state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: state-${{ steps.day.outputs.day }}-${{ github.run_id }}
+
+      - name: Vis beslutningene
+        if: always()
+        run: |
+          if [ -f journal/decisions.jsonl ]; then
+            { echo '### Alle beslutninger (decisions.jsonl)'; echo '```'; cat journal/decisions.jsonl; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: journal-${{ github.run_id }}
+          path: journal/
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Lagre dry-run-rapport på test-grenen
+        if: always() && github.event_name == 'push'
+        run: |
+          mkdir -p reports
+          d="reports/dryrun-$(date -u +%Y%m%dT%H%MZ)"
+          mkdir -p "$d"
+          cp -r journal/. "$d"/ 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports
+          git commit -m "Dry-run-rapport $d [skip ci]" || exit 0
+          git push origin HEAD:${{ github.ref_name }}
