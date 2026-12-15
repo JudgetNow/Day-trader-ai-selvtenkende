@@ -78,7 +78,7 @@ jobs:
           MAX_POSITION_USD: "35"
           MAX_TOTAL_USD: "90"
           MAX_POSITIONS: "3"
-          DAILY_LOSS_USD: "5"
+          DAILY_LOSS_USD: "8"
           ROUND_MINUTES: "30"
           DAILY_TOKEN_BUDGET: "45000"
           JOURNAL_DIR: journal-live
