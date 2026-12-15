@@ -23,6 +23,10 @@ on:
       confirm:
         description: "Skriv JA-EKTE-PENGER for å tillate ekte ordrer"
         default: ""
+      round_minutes:
+        description: "Minutter mellom runder (standard 30)"
+        type: string
+        default: "30"
       one_round:
         description: "Kjør én runde og avslutt (test)"
         type: boolean
@@ -80,8 +84,8 @@ jobs:
           MAX_TOTAL_USD: "90"
           MAX_POSITIONS: "3"
           DAILY_LOSS_USD: "8"
-          ROUND_MINUTES: "30"
-          DAILY_TOKEN_BUDGET: "120000"
+          ROUND_MINUTES: ${{ (github.event_name == 'workflow_dispatch' && inputs.round_minutes) || '30' }}
+          DAILY_TOKEN_BUDGET: "150000"
           JOURNAL_DIR: journal-live
           STATE_DIR: state
         run: python -m bot.main
