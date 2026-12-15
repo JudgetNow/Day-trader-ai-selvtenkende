@@ -6,13 +6,14 @@ name: ai-day-trader-LIVE
 #   2) inputen "dry_run" = false
 #   3) inputen "confirm" = JA-EKTE-PENGER
 # Ellers kjører boten som tørrkjøring (analyserer og logger, sender ingenting).
-# For automatisk daglig kjøring: fjern # foran cron-linjene under (først etter en vellykket manuell dag).
+# Automatisk daglig kjøring (cron under). Planlagte kjøringer er TØRRKJØRING helt til repo-variabelen
+# LIVE_TRADING_CONFIRMED settes til true; da handler de for ekte. Sett variabelen til noe annet (eller slett den) for å stoppe.
 on:
-  # schedule:
-  #   - cron: "10 13 * * 1-5"
-  #   - cron: "10 14 * * 1-5"
-  #   - cron: "5 19 * * 1-5"
-  #   - cron: "5 20 * * 1-5"
+  schedule:
+    - cron: "10 13 * * 1-5"
+    - cron: "10 14 * * 1-5"
+    - cron: "5 19 * * 1-5"
+    - cron: "5 20 * * 1-5"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -68,8 +69,8 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           LIVE_TRADING: "true"
           LIVE_CONFIRM: JA-EKTE-PENGER   # velger live-URL/-nøkkel; selve ordresendingen styres av DRY_RUN under
-          DRY_RUN: ${{ (vars.LIVE_TRADING_CONFIRMED != 'true' || inputs.dry_run || inputs.confirm != 'JA-EKTE-PENGER') && 'true' || 'false' }}
-          ONE_ROUND: ${{ inputs.one_round && 'true' || 'false' }}
+          DRY_RUN: ${{ (vars.LIVE_TRADING_CONFIRMED != 'true' || (github.event_name == 'workflow_dispatch' && (inputs.dry_run || inputs.confirm != 'JA-EKTE-PENGER'))) && 'true' || 'false' }}
+          ONE_ROUND: ${{ (github.event_name == 'workflow_dispatch' && inputs.one_round) && 'true' || 'false' }}
           # Grenser for en konto på ca. 97 USD
           EXPECTED_EQUITY: "97"
           EQUITY_TOLERANCE: "0.3"
