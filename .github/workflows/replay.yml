@@ -31,6 +31,9 @@ on:
       daily_loss:
         description: "Dagsstopp i USD (0 = vanlig 40)"
         default: "0"
+      lenient_zero:
+        description: "true = 0 i usd/stop tolkes som ikke oppgitt (kun replay)"
+        default: "false"
       out:
         description: "Mappe for resultatene under results/"
         default: "replay"
@@ -70,6 +73,7 @@ jobs:
           --max-total "${{ inputs.max_total }}"
           --max-positions "${{ inputs.max_positions }}"
           --daily-loss "${{ inputs.daily_loss }}"
+          ${{ inputs.lenient_zero == 'true' && '--lenient-zero' || '' }}
           --out "results/${{ inputs.out }}"
 
       - name: Vis resultatet

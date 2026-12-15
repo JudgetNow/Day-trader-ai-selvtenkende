@@ -45,6 +45,27 @@ def load_patched_main():
     return mod
 
 
+def install_lenient_zero():
+    """KUN replay: tolk "usd": 0 / "stop": 0 som "ikke oppgitt" i stedet for å kaste hele runden."""
+    import re
+    import bot.ai as ai
+    orig = ai.parse_reply
+
+    def wrapped(text, *a, **k):
+        try:
+            t = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip(), flags=re.S)
+            data = json.loads(t)
+            for d in data.get("decisions", []):
+                for key in ("usd", "stop"):
+                    if isinstance(d, dict) and d.get(key) in (0, 0.0, "0"):
+                        d[key] = None
+            text = json.dumps(data)
+        except Exception:
+            pass
+        return orig(text, *a, **k)
+    ai.parse_reply = wrapped
+
+
 def resolve_dates(ds, spec: str) -> list[str]:
     if spec.startswith("last:"):
         n = int(spec.split(":")[1])
@@ -174,6 +195,7 @@ def main(argv=None, ds=None):
     ap.add_argument("--max-total", type=float, default=0, help="overstyr maks USD totalt i posisjoner (kun replay)")
     ap.add_argument("--max-positions", type=int, default=0, help="overstyr maks antall posisjoner (kun replay)")
     ap.add_argument("--daily-loss", type=float, default=0, help="overstyr dagsstopp i USD (kun replay)")
+    ap.add_argument("--lenient-zero", action="store_true", help="kun replay: 0 i usd/stop regnes som ikke oppgitt")
     ap.add_argument("--out", default="results/replay")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -189,6 +211,8 @@ def main(argv=None, ds=None):
         sys.exit(f"Ugyldig datoliste ({len(dates)} dager, maks 5 per kjøring)")
     os.makedirs(args.out, exist_ok=True)
     mod = load_patched_main()
+    if args.lenient_zero:
+        install_lenient_zero()
     for day in dates:
         res = run_day(mod, ds, day, args.out, args)
         if res:
