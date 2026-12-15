@@ -152,3 +152,21 @@ def test_system_prompt_unchanged_for_paper_and_scaled_for_live(monkeypatch):
     monkeypatch.setenv("FRACTIONAL", "true")
     s = make_system(Config())
     assert "maks 35 USD per posisjon" in s and "-8 USD" in s and "maks 3 posisjoner" in s and "brøkaksjer" in s
+
+
+def test_live_log_only_posts_in_live_mode(monkeypatch):
+    from bot import notify as N
+    calls = []
+
+    class R:
+        def raise_for_status(self): pass
+        def json(self): return {"number": 7}
+    monkeypatch.setattr(N.requests, "post", lambda *a, **k: calls.append((a, k)) or R())
+    monkeypatch.setenv("GITHUB_REPOSITORY", "x/y"); monkeypatch.setenv("GITHUB_TOKEN", "t")
+    n = N.Notifier({}, False, live=False)
+    n.live_log("2026-12-15", "hei")
+    assert calls == []                                   # paper-boten posterer ikke
+    st = {}
+    n = N.Notifier(st, False, live=True)
+    n.live_log("2026-12-15", "runde 1"); n.live_log("2026-12-15", "runde 2")
+    assert len(calls) == 3 and st["live_issue"] == 7     # ett issue + to kommentarer

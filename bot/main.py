@@ -90,7 +90,7 @@ class Bot:
         self.day = now_ny().strftime("%Y-%m-%d")
         self.state = load_state(cfg, self.day)
         self.journal = Journal(cfg)
-        self.notify = Notifier(self.state, cfg.dry_run)
+        self.notify = Notifier(self.state, cfg.dry_run, cfg.live_trading)
         self.brain = Brain(cfg, TokenBudget(cfg, self.state))
         self._assets = None
 
@@ -327,6 +327,7 @@ class Bot:
                                         "reason": res["error"]})
             md.append(f"**Ingen handel:** {res['error']}")
             self.journal.summary("\n\n".join(md))
+            self.notify.live_log(self.day, "\n\n".join(md))
             return
 
         result = res["result"]
@@ -355,6 +356,7 @@ class Bot:
             f"{' stop ' + str(r['stop']) if r.get('stop') else ''} | {r['reason']} | {r['outcome']}: {r['note']} |"
             for r in rows))
         self.journal.summary("\n\n".join(md))
+        self.notify.live_log(self.day, "\n\n".join(md))
         save_state(cfg, self.state)
 
     def execute(self, a, rid):

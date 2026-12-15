@@ -9,8 +9,30 @@ log = logging.getLogger("notify")
 
 
 class Notifier:
-    def __init__(self, state, dry_run):
-        self.state, self.dry = state, dry_run
+    def __init__(self, state, dry_run, live=False):
+        self.state, self.dry, self.live = state, dry_run, live
+
+    def live_log(self, day: str, text: str):
+        """Kun live-boten: en kommentar per runde i ett GitHub-issue per dag (du får e-post, og status kan leses mens jobben går)."""
+        if not self.live:
+            return
+        repo, token = os.getenv("GITHUB_REPOSITORY"), os.getenv("GITHUB_TOKEN")
+        if not (repo and token):
+            return
+        h = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
+        try:
+            num = self.state.get("live_issue")
+            if not num:
+                r = requests.post(f"https://api.github.com/repos/{repo}/issues", headers=h, timeout=15,
+                                  json={"title": f"[LIVE-LOGG] {day}" + (" (tørrkjøring)" if self.dry else ""),
+                                        "body": "Løpende status fra live-boten, én kommentar per runde.",
+                                        "labels": ["live-logg"]})
+                r.raise_for_status()
+                num = self.state["live_issue"] = r.json()["number"]
+            requests.post(f"https://api.github.com/repos/{repo}/issues/{num}/comments", headers=h, timeout=15,
+                          json={"body": text[:60000]}).raise_for_status()
+        except Exception as e:
+            log.warning("live-logg feilet: %s", e)
 
     def send(self, key: str, title: str, body: str):
         sent = self.state.setdefault("notified", [])
