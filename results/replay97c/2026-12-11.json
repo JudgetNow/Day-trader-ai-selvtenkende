@@ -1,0 +1,73 @@
+{
+ "dato": "2026-12-11",
+ "bot": "bot 3 (AI-styrt, Groq) – REPLAY",
+ "startkapital_usd": 97.0,
+ "sluttkapital_usd": 96.68,
+ "endring_usd": -0.32,
+ "endring_pst": -0.33,
+ "brukt_kapital_usd": 79.4,
+ "avkastning_pst_av_brukt_kapital": -0.4,
+ "antall_handler": 2,
+ "vinnere": 1,
+ "tapere": 1,
+ "laveste_egenkapital_usd": 96.48,
+ "dagsstopp_utløst": false,
+ "spy_endring_pst_åpning_til_stengning": 0.35,
+ "bot_minus_spy_prosentpoeng": -0.68,
+ "runder_totalt": 8,
+ "runder_uten_ai_svar": 1,
+ "tokens_brukt": 16907,
+ "token_tak": 25000,
+ "handler": [
+  {
+   "symbol": "YSXT",
+   "side": "long",
+   "qty": 3.0,
+   "entry": 13.25,
+   "exit": 13.1334,
+   "pnl": -0.35,
+   "opened": "2026-12-11 12:45:00-05:00",
+   "closed": "2026-12-11 12:50:00-05:00",
+   "reason": "stop loss",
+   "stop": 13.14
+  },
+  {
+   "symbol": "AAL",
+   "side": "long",
+   "qty": 3.081,
+   "entry": 12.92,
+   "exit": 12.9311,
+   "pnl": 0.03,
+   "opened": "2026-12-11 15:00:00-05:00",
+   "closed": "2026-12-11 15:50:00-05:00",
+   "reason": "lukket av bot",
+   "stop": 12.29
+  }
+ ],
+ "beslutninger": [
+  {
+   "round": "2026-12-11-1245",
+   "symbol": "YSXT",
+   "action": "buy",
+   "usd": 200.0,
+   "stop": 13.14,
+   "reason": "Strong price gain, over VWAP, high relative volume, no short signal",
+   "outcome": "sendes",
+   "note": "3 stk à ca. 13.21 (maks 39.75 USD), stop 13.14"
+  },
+  {
+   "round": "2026-12-11-1500",
+   "symbol": "AAL",
+   "action": "buy",
+   "usd": 194.0,
+   "stop": 12.28,
+   "reason": "9.5% price gain, high volume, price above VWAP, bullish news on airline sector",
+   "outcome": "sendes",
+   "note": "3.081 stk à ca. 12.94 (maks 39.99 USD), stop 12.29; AI-stop 12.28 (5.10 %) justert til 12.29"
+  }
+ ],
+ "feil": [
+  "forespørselen ville brukt ca. 3392 tokens (> 3125 tillatt denne runden)"
+ ],
+ "metode": "Replay: samme beslutningskode som live, simulert Alpaca. Kurser: IEX 5-min. Pool av aksjer bygget kun fra dagene før. Stopp fylles 0,05 % dårligere, lukking 0,03 % dårligere."
+}
