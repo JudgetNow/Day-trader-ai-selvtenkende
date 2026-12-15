@@ -94,7 +94,7 @@ class ReplayAlpaca:
     def account(self):
         eq = self.equity()
         return {"equity": f"{eq:.2f}", "last_equity": f"{self.equity0:.2f}", "cash": f"{self.cash:.2f}",
-                "buying_power": f"{max(0.0, eq * 2 - self.exposure()):.2f}", "account_number": "PA_REPLAY",
+                "buying_power": f"{max(0.0, (eq * 2 if eq >= 2000 else eq) - self.exposure()):.2f}", "account_number": "PA_REPLAY",
                 "status": "ACTIVE", "shorting_enabled": True}
 
     def positions(self):

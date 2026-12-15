@@ -16,6 +16,25 @@ on:
         description: "Minutter mellom AI-runder (multiplum av 5, minst 15)"
         default: "90"
 
+      equity:
+        description: "Startkapital i USD (simulert)"
+        default: "2500"
+      max_position:
+        description: "Maks USD per posisjon (0 = bruk botens vanlige 200)"
+        default: "0"
+      max_total:
+        description: "Maks USD totalt i posisjoner (0 = vanlig 2000)"
+        default: "0"
+      max_positions:
+        description: "Maks antall posisjoner (0 = vanlig 10)"
+        default: "0"
+      daily_loss:
+        description: "Dagsstopp i USD (0 = vanlig 40)"
+        default: "0"
+      out:
+        description: "Mappe for resultatene under results/"
+        default: "replay"
+
 permissions:
   contents: write
 
@@ -46,18 +65,23 @@ jobs:
           --dates "${{ inputs.dates }}"
           --token-cap "${{ inputs.token_cap }}"
           --round-minutes "${{ inputs.round_minutes }}"
-          --out results/replay
+          --equity "${{ inputs.equity }}"
+          --max-position "${{ inputs.max_position }}"
+          --max-total "${{ inputs.max_total }}"
+          --max-positions "${{ inputs.max_positions }}"
+          --daily-loss "${{ inputs.daily_loss }}"
+          --out "results/${{ inputs.out }}"
 
       - name: Vis resultatet
         if: always()
         run: |
-          if [ -f results/replay/summary.md ]; then cat results/replay/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ -f results/${{ inputs.out }}/summary.md ]; then cat results/${{ inputs.out }}/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: replay-${{ github.run_id }}
-          path: results/replay/
+          path: results/${{ inputs.out }}/
           if-no-files-found: ignore
           retention-days: 90
 
@@ -66,7 +90,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add results/replay
+          git add results/${{ inputs.out }}
           git commit -m "Replay-resultat [skip ci]" || exit 0
           git pull --rebase origin ${{ github.ref_name }}
           git push origin HEAD:${{ github.ref_name }}

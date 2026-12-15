@@ -70,6 +70,11 @@ def run_day(mod, ds, day: str, out: str, args) -> dict | None:
     mod._SIM = sim
 
     cfg = Config()
+    cfg.expected_equity = args.equity
+    if args.max_position: cfg.max_position_usd = args.max_position
+    if args.max_total: cfg.max_total_exposure = args.max_total
+    if args.max_positions: cfg.max_positions = args.max_positions
+    if args.daily_loss: cfg.daily_loss_limit = args.daily_loss
     cfg.dry_run = False                         # ordre går til simulatoren, aldri til Alpaca
     cfg.round_minutes = args.round_minutes
     cfg.daily_token_budget = args.token_cap
@@ -165,6 +170,10 @@ def main(argv=None, ds=None):
     ap.add_argument("--token-cap", type=int, default=30000, help="maks Groq-tokens per simulert dag")
     ap.add_argument("--round-minutes", type=int, default=90, help="minutter mellom AI-runder (multiple av 5)")
     ap.add_argument("--equity", type=float, default=2500.0)
+    ap.add_argument("--max-position", type=float, default=0, help="overstyr maks USD per posisjon (kun replay)")
+    ap.add_argument("--max-total", type=float, default=0, help="overstyr maks USD totalt i posisjoner (kun replay)")
+    ap.add_argument("--max-positions", type=int, default=0, help="overstyr maks antall posisjoner (kun replay)")
+    ap.add_argument("--daily-loss", type=float, default=0, help="overstyr dagsstopp i USD (kun replay)")
     ap.add_argument("--out", default="results/replay")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
