@@ -59,3 +59,13 @@ python -m pytest -q
 ```
 
 Dette er et eksperiment på papirpenger, ikke en bevist strategi.
+
+
+## Ekte penger (valgfritt, liten konto)
+Egen jobb `ai-day-trader-LIVE` (`.github/workflows/trader-live.yml`), adskilt fra paper-boten: egne nøkler
+(`ALPACA_LIVE_KEY`, `ALPACA_LIVE_SECRET`), egen state, egne grenser. Startes bare for hånd.
+Ekte ordrer sendes bare når **alle tre** er oppfylt: repo-variabelen `LIVE_TRADING_CONFIRMED=true`, `dry_run=false`
+og `confirm=JA-EKTE-PENGER`. Ellers er det tørrkjøring.
+Grenser (konto ca. 97 USD): maks 35 USD per posisjon, 3 posisjoner, 90 USD totalt, dagsstopp 5 USD, bunngrense 85 USD,
+kun kjøp (short krever 2 000 USD), brøkaksjer, runde hver 30. min. Nøkkeltype må stemme med modus (AK = live, PK = paper).
+Ingen garanti for gevinst; hele innsatsen kan gå tapt.

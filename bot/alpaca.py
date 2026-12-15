@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-from .config import DATA_URL, PAPER_TRADING_URL
+from .config import DATA_URL, LIVE_TRADING_URL, PAPER_TRADING_URL
 
 log = logging.getLogger("alpaca")
 
@@ -20,8 +20,16 @@ class Alpaca:
         self.cfg = cfg
         self.s = requests.Session()
         self.s.headers.update({"APCA-API-KEY-ID": cfg.alpaca_key, "APCA-API-SECRET-KEY": cfg.alpaca_secret})
-        self.base = PAPER_TRADING_URL
-        assert self.base == "https://paper-api.alpaca.markets", "kun paper-konto er tillatt"
+        # Nøkkeltypen må stemme med modusen: paper-nøkler (PK...) mot paper, live-nøkler (AK...) KUN i live-modus.
+        if cfg.live_trading:
+            if not cfg.alpaca_key.startswith("AK"):
+                raise SystemExit("STOPP: live-modus, men nøkkelen ser ikke ut som en live-nøkkel (AK...).")
+            self.base = LIVE_TRADING_URL
+        else:
+            if cfg.alpaca_key.startswith("AK"):
+                raise SystemExit("STOPP: dette er en live-nøkkel, men ekte-penger-modus er ikke slått på.")
+            self.base = PAPER_TRADING_URL
+            assert self.base == "https://paper-api.alpaca.markets", "kun paper-konto er tillatt"
 
     # ---------- lavnivå ----------
     def _get(self, url, params=None, tries=3):

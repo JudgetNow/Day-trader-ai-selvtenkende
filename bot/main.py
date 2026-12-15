@@ -63,7 +63,15 @@ def check_account(cfg, acct):
     with open(os.path.join(cfg.journal_dir, "account.txt"), "w") as f:
         f.write(f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC  konto {masked}  egenkapital {eq:.2f} USD  "
                 f"gårsdagens {last:.2f} USD  kontanter {fnum(acct.get('cash')):.2f}  status {acct.get('status')}\n")
-    if not num.startswith("PA"):
+    if cfg.live_trading:
+        if num.startswith("PA"):
+            sys.exit("STOPP: live-modus, men kontoen er en paper-konto.")
+        print("*** EKTE PENGER: LIVE-KONTO ***")
+        if eq < cfg.live_equity_floor:
+            print(f"::error title=Under bunngrensen::Egenkapital {eq:.2f} USD er under bunngrensen "
+                  f"{cfg.live_equity_floor:.2f} USD. Boten handler ikke mer før du selv har sjekket.")
+            sys.exit(3)
+    elif not num.startswith("PA"):
         sys.exit("STOPP: kontonummeret ser ikke ut som en paper-konto (PA...).")
     lo, hi = cfg.expected_equity * (1 - cfg.equity_tolerance), cfg.expected_equity * (1 + cfg.equity_tolerance)
     if not (lo <= eq <= hi):

@@ -1,0 +1,108 @@
+name: ai-day-trader-LIVE
+
+# EKTE PENGER (liten live-konto, ca. 97 USD). Helt adskilt fra paper-boten: egne nøkler, egen state, egne grenser.
+# Startes bare for hånd. Tre sperrer må alle være oppfylt for at en ekte ordre sendes:
+#   1) repo-variabelen LIVE_TRADING_CONFIRMED = true
+#   2) inputen "dry_run" = false
+#   3) inputen "confirm" = JA-EKTE-PENGER
+# Ellers kjører boten som tørrkjøring (analyserer og logger, sender ingenting).
+# For automatisk daglig kjøring: fjern # foran cron-linjene under (først etter en vellykket manuell dag).
+on:
+  # schedule:
+  #   - cron: "10 13 * * 1-5"
+  #   - cron: "10 14 * * 1-5"
+  #   - cron: "5 19 * * 1-5"
+  #   - cron: "5 20 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "true = bare analyser. false = send EKTE ordrer"
+        type: boolean
+        default: true
+      confirm:
+        description: "Skriv JA-EKTE-PENGER for å tillate ekte ordrer"
+        default: ""
+      one_round:
+        description: "Kjør én runde og avslutt (test)"
+        type: boolean
+        default: true
+
+concurrency:
+  group: ai-day-trader-live
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  trade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Dagens dato (New York)
+        id: day
+        run: echo "day=$(TZ=America/New_York date +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Hent dagens state
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: live-state-${{ steps.day.outputs.day }}-${{ github.run_id }}
+          restore-keys: live-state-${{ steps.day.outputs.day }}-
+
+      - name: Kjør live-boten
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_LIVE_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_LIVE_SECRET }}
+          # Egen Groq-nøkkel hvis du har lagt inn GROQ_API_KEY_LIVE, ellers den vanlige (delt kvote)
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY_LIVE || secrets.GROQ_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          LIVE_TRADING: "true"
+          LIVE_CONFIRM: JA-EKTE-PENGER   # velger live-URL/-nøkkel; selve ordresendingen styres av DRY_RUN under
+          DRY_RUN: ${{ (vars.LIVE_TRADING_CONFIRMED != 'true' || inputs.dry_run || inputs.confirm != 'JA-EKTE-PENGER') && 'true' || 'false' }}
+          ONE_ROUND: ${{ inputs.one_round && 'true' || 'false' }}
+          # Grenser for en konto på ca. 97 USD
+          EXPECTED_EQUITY: "97"
+          EQUITY_TOLERANCE: "0.3"
+          LIVE_EQUITY_FLOOR: "85"
+          FRACTIONAL: "true"
+          MAX_POSITION_USD: "35"
+          MAX_TOTAL_USD: "90"
+          MAX_POSITIONS: "3"
+          DAILY_LOSS_USD: "5"
+          ROUND_MINUTES: "30"
+          DAILY_TOKEN_BUDGET: "45000"
+          JOURNAL_DIR: journal-live
+          STATE_DIR: state
+        run: python -m bot.main
+
+      - name: Lagre dagens state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: live-state-${{ steps.day.outputs.day }}-${{ github.run_id }}
+
+      - name: Vis beslutningene
+        if: always()
+        run: |
+          if [ -f journal-live/decisions.jsonl ]; then
+            { echo '### Alle beslutninger'; echo '```'; cat journal-live/decisions.jsonl; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-journal-${{ github.run_id }}
+          path: journal-live/
+          if-no-files-found: ignore
+          retention-days: 90

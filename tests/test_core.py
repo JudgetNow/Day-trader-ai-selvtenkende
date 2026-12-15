@@ -122,3 +122,20 @@ def test_fractional_buy_only_when_enabled_and_fractionable():
     cfg.fractional = False
     acts, _ = plan([d("BIG", "buy", 40, 178.0)], s, cfg)
     assert acts == []
+
+
+def test_live_guards(monkeypatch):
+    import pytest
+    from bot.config import Config
+    from bot.alpaca import Alpaca
+    monkeypatch.setenv("ALPACA_API_KEY", "AKTESTLIVE")
+    monkeypatch.delenv("LIVE_TRADING", raising=False)
+    with pytest.raises(SystemExit):                      # live-nøkkel uten live-modus
+        Alpaca(Config())
+    monkeypatch.setenv("LIVE_TRADING", "true")           # live uten bekreftelsestekst: forblir paper
+    assert Config().live_trading is False
+    monkeypatch.setenv("LIVE_CONFIRM", "JA-EKTE-PENGER")
+    assert Alpaca(Config()).base == "https://api.alpaca.markets"
+    monkeypatch.setenv("ALPACA_API_KEY", "PKTEST")       # paper-nøkkel i live-modus
+    with pytest.raises(SystemExit):
+        Alpaca(Config())
