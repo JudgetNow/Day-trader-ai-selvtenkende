@@ -182,3 +182,19 @@ def test_parse_reply_tolerates_zero_usd():
     syms = [d["symbol"] for d in r["decisions"]]
     assert syms == ["AAA", "BBB", "DDD"]                 # buy med usd 0 droppes, resten beholdes
     assert r["decisions"][0]["usd"] is None and r["decisions"][0]["stop"] is None
+
+
+def test_safety_uses_planned_ai_stop_for_fractional_fallback():
+    from types import SimpleNamespace
+    from bot.main import Bot
+    placed = []
+    api = SimpleNamespace(cancel_order=lambda i: None, close_position=lambda s: placed.append(("close", s)),
+                          submit_stop=lambda sym, side, qty, stop: placed.append((sym, side, qty, stop)))
+    bot = SimpleNamespace(api=api, cfg=SimpleNamespace(), journal=SimpleNamespace(event=lambda *a, **k: None),
+                          notify=SimpleNamespace(send=lambda *a, **k: None),
+                          state={"planned_stops": {"ORCL": 104.0, "GONE": 5.0}}, day="d")
+    pos = {"ORCL": {"side": "long", "qty": 0.32, "entry": 108.8, "price": 108.9, "stop": None,
+                    "stop_order_id": None, "stop_qty": 0}}
+    Bot.ensure_stops(bot, {"positions": pos, "orders": [], "entries": []})
+    assert placed == [("ORCL", "sell", 0.32, 104.0)]       # AI-ens stop, ikke standardstoppen
+    assert "GONE" not in bot.state["planned_stops"]         # utdatert planlagt stop ryddes bort

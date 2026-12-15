@@ -145,6 +145,10 @@ class Bot:
 
     def ensure_stops(self, snap):
         """Hver posisjon skal ha en aktiv stop loss som dekker hele antallet."""
+        planned = self.state.get("planned_stops", {})
+        pending = {o["symbol"] for o in snap["entries"]}
+        for sym in [k for k in planned if k not in snap["positions"] and k not in pending]:
+            planned.pop(sym, None)  # posisjonen finnes ikke lenger: glem planlagt stop
         for sym, p in snap["positions"].items():
             if p["stop_order_id"] and p["stop_qty"] >= p["qty"]:
                 continue
@@ -154,7 +158,7 @@ class Bot:
                         self.api.cancel_order(o["id"])
                 time.sleep(2)
                 side = "long" if p["side"] == "long" else "short"
-                stop = p["stop"] or default_stop(p["entry"], "buy" if side == "long" else "sell", None, self.cfg)
+                stop = p["stop"] or planned.get(sym) or default_stop(p["entry"], "buy" if side == "long" else "sell", None, self.cfg)
                 beyond = p["price"] <= stop if side == "long" else p["price"] >= stop
                 if beyond:
                     self.api.close_position(sym)
@@ -370,6 +374,9 @@ class Bot:
                         f"stop {a['stop']} (maks {a['notional']} USD)")
                 if not self.cfg.dry_run:
                     self.api.submit_entry(a["symbol"], a["side"], a["qty"], a["limit"], a["stop"])
+                    # husk AI-ens stop: faller ordren tilbake til vanlig limit (brøkaksjer), legger safety() inn denne
+                    self.state.setdefault("planned_stops", {})[a["symbol"]] = a["stop"]
+                    save_state(self.cfg, self.state)
             elif a["type"] == "close":
                 desc = f"LUKK {a['symbol']}"
                 if not self.cfg.dry_run:
