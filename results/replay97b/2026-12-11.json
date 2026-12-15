@@ -1,0 +1,177 @@
+{
+ "dato": "2026-12-11",
+ "bot": "bot 3 (AI-styrt, Groq) – REPLAY",
+ "startkapital_usd": 97.0,
+ "sluttkapital_usd": 97.08,
+ "endring_usd": 0.08,
+ "endring_pst": 0.08,
+ "brukt_kapital_usd": 173.04,
+ "avkastning_pst_av_brukt_kapital": 0.05,
+ "antall_handler": 5,
+ "vinnere": 1,
+ "tapere": 4,
+ "laveste_egenkapital_usd": 96.49,
+ "dagsstopp_utløst": false,
+ "spy_endring_pst_åpning_til_stengning": 0.35,
+ "bot_minus_spy_prosentpoeng": -0.27,
+ "runder_totalt": 8,
+ "runder_uten_ai_svar": 0,
+ "tokens_brukt": 22037,
+ "token_tak": 35000,
+ "handler": [
+  {
+   "symbol": "MEI",
+   "side": "long",
+   "qty": 7,
+   "entry": 5.52,
+   "exit": 5.4873,
+   "pnl": -0.23,
+   "opened": "2026-12-11 11:15:00-05:00",
+   "closed": "2026-12-11 11:20:00-05:00",
+   "reason": "stop loss",
+   "stop": 5.49
+  },
+  {
+   "symbol": "BIOA",
+   "side": "long",
+   "qty": 5,
+   "entry": 7.54,
+   "exit": 7.5362,
+   "pnl": -0.02,
+   "opened": "2026-12-11 11:15:00-05:00",
+   "closed": "2026-12-11 11:20:00-05:00",
+   "reason": "stop loss",
+   "stop": 7.54
+  },
+  {
+   "symbol": "LOVE",
+   "side": "long",
+   "qty": 5,
+   "entry": 6.485,
+   "exit": 6.4768,
+   "pnl": -0.04,
+   "opened": "2026-12-11 14:15:00-05:00",
+   "closed": "2026-12-11 14:20:00-05:00",
+   "reason": "stop loss",
+   "stop": 6.48
+  },
+  {
+   "symbol": "CHWY",
+   "side": "long",
+   "qty": 1,
+   "entry": 26.755,
+   "exit": 26.6067,
+   "pnl": -0.15,
+   "opened": "2026-12-11 14:15:00-05:00",
+   "closed": "2026-12-11 14:55:00-05:00",
+   "reason": "stop loss",
+   "stop": 26.62
+  },
+  {
+   "symbol": "MEI",
+   "side": "long",
+   "qty": 7,
+   "entry": 5.355,
+   "exit": 5.4284,
+   "pnl": 0.51,
+   "opened": "2026-12-11 14:15:00-05:00",
+   "closed": "2026-12-11 15:50:00-05:00",
+   "reason": "lukket av bot",
+   "stop": 5.31
+  }
+ ],
+ "beslutninger": [
+  {
+   "round": "2026-12-11-1115",
+   "symbol": "MEI",
+   "action": "buy",
+   "usd": 200.0,
+   "stop": 5.49,
+   "reason": "Strong +28% move, high volume, low ATR, price above VWAP",
+   "outcome": "sendes",
+   "note": "7 stk à ca. 5.52 (maks 38.76 USD), stop 5.49"
+  },
+  {
+   "round": "2026-12-11-1115",
+   "symbol": "BIOA",
+   "action": "buy",
+   "usd": 200.0,
+   "stop": 7.54,
+   "reason": "Solid +11.8% gain, good volume, price above VWAP, low ATR",
+   "outcome": "sendes",
+   "note": "5 stk à ca. 7.58 (maks 38.01 USD), stop 7.54"
+  },
+  {
+   "round": "2026-12-11-1115",
+   "symbol": "LOVE",
+   "action": "buy",
+   "usd": 200.0,
+   "stop": 6.25,
+   "reason": "Positive +7.5% move, strong volume, price above VWAP, manageable ATR",
+   "outcome": "sendes",
+   "note": "3 stk à ca. 6.28 (maks 18.90 USD), stop 6.25"
+  },
+  {
+   "round": "2026-12-11-1415",
+   "symbol": "AFRM",
+   "action": "buy",
+   "usd": 200.0,
+   "stop": 65.77,
+   "reason": "+7.3% today, over VWAP, high volume, bullish news upgrade",
+   "outcome": "avvist",
+   "note": "plass til 0 hele aksjer (ledig 40.00 USD)"
+  },
+  {
+   "round": "2026-12-11-1415",
+   "symbol": "CHWY",
+   "action": "buy",
+   "usd": 200.0,
+   "stop": 26.62,
+   "reason": "+3.8% today, over VWAP, solid volume, share repurchase news",
+   "outcome": "sendes",
+   "note": "1 stk à ca. 26.75 (maks 26.83 USD), stop 26.62"
+  },
+  {
+   "round": "2026-12-11-1415",
+   "symbol": "PDD",
+   "action": "buy",
+   "usd": 200.0,
+   "stop": 91.36,
+   "reason": "+5.0% today, over VWAP, good volume, positive momentum",
+   "outcome": "avvist",
+   "note": "plass til 0 hele aksjer (ledig 40.00 USD)"
+  },
+  {
+   "round": "2026-12-11-1415",
+   "symbol": "MEI",
+   "action": "buy",
+   "usd": 200.0,
+   "stop": 5.31,
+   "reason": "+24% today, slight under VWAP but massive volume surge and strong upside",
+   "outcome": "sendes",
+   "note": "7 stk à ca. 5.34 (maks 37.49 USD), stop 5.31"
+  },
+  {
+   "round": "2026-12-11-1415",
+   "symbol": "LOVE",
+   "action": "buy",
+   "usd": 200.0,
+   "stop": 6.48,
+   "reason": "+11.5% today, over VWAP, high volume, upbeat news",
+   "outcome": "sendes",
+   "note": "5 stk à ca. 6.51 (maks 32.65 USD), stop 6.48"
+  },
+  {
+   "round": "2026-12-11-1500",
+   "symbol": "MEI",
+   "action": "buy",
+   "usd": 157.2,
+   "stop": 5.38,
+   "reason": "Price above VWAP, strong intraday momentum, can increase position within $200 limit",
+   "outcome": "avvist",
+   "note": "har allerede posisjon i aksjen"
+  }
+ ],
+ "feil": [],
+ "metode": "Replay: samme beslutningskode som live, simulert Alpaca. Kurser: IEX 5-min. Pool av aksjer bygget kun fra dagene før. Stopp fylles 0,05 % dårligere, lukking 0,03 % dårligere."
+}
