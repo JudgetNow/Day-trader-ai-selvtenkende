@@ -33,6 +33,22 @@ Svar KUN med ett JSON-objekt, uten annen tekst:
  "decisions":[{"symbol":"ABC","action":"buy|short|close|hold","usd":200,"stop":12.34,"reason":"<kort begrunnelse>"}]}
 Ta med en linje per åpen posisjon (close eller hold) og bare de nye kandidatene du vil handle."""
 
+def make_system(cfg) -> str:
+    """Standardteksten (paper, 2 500 USD) er uendret. Andre grenser/live/brøkaksjer settes inn i teksten."""
+    s = SYSTEM
+    if cfg.live_trading:
+        s = s.replace("liten paper-konto", "liten konto med EKTE penger")
+    s = s.replace("Hver 15. minutt", f"Hver {cfg.round_minutes}. minutt")
+    tot = f"{cfg.max_total_exposure:,.0f}".replace(",", " ")
+    shares = "brøkaksjer tillatt (kun kjøp)" if cfg.fractional else "hele aksjer"
+    s = s.replace("maks 200 USD per posisjon, maks 2 000 USD totalt, maks 10 posisjoner,\nhele aksjer,",
+                  f"maks {cfg.max_position_usd:.0f} USD per posisjon, maks {tot} USD totalt, "
+                  f"maks {cfg.max_positions} posisjoner,\n{shares},")
+    s = s.replace("dagsstopp ved -40 USD", f"dagsstopp ved -{cfg.daily_loss_limit:.0f} USD")
+    s = s.replace('"usd":200', f'"usd":{cfg.max_position_usd:.0f}')
+    return s
+
+
 COLS = ["sym", "price", "chg_pct", "vs_spy", "vwap", "vs_vwap", "vs_vwap_pct", "rvol", "atr_d", "atr_d_pct",
         "range_used_atr", "atr5m", "or_high", "or_low", "vs_or", "from_high_pct", "from_low_pct", "last30m_pct"]
 
@@ -41,17 +57,21 @@ def fmt_row(f: dict) -> str:
     return "|".join("" if f.get(c) is None else str(f.get(c)) for c in COLS)
 
 
+def _s(v):
+    return "-" if v is None else f"{v:+}"
+
+
 def build_prompt(ctx: dict, candidates: list[dict], news: dict) -> str:
     acct = ctx["account"]
     lines = [
         f"Tid (New York): {ctx['now_ny']}. Minutter til stenging: {ctx['min_to_close']}. "
         f"Nye posisjoner tillatt: {'ja' if ctx['entries_allowed'] else 'nei'}.",
         f"Konto: egenkapital {acct['equity']:.2f} USD, dagens resultat {acct['day_pl']:+.2f} USD "
-        f"(dagsstopp ved -40), i posisjoner {acct['exposure']:.0f}/2000 USD, "
-        f"{acct['n_positions']}/10 posisjoner, short tillatt: {'ja' if acct['short_allowed'] else 'NEI'}.",
+        f"(dagsstopp ved -{acct.get('loss_limit', 40):.0f}), i posisjoner {acct['exposure']:.0f}/{acct.get('max_total', 2000):.0f} USD, "
+        f"{acct['n_positions']}/{acct.get('max_n', 10)} posisjoner, short tillatt: {'ja' if acct['short_allowed'] else 'NEI'}.",
         "",
         "MARKED: " + "; ".join(
-            f"{m['sym']} {m['price']} ({m['chg_pct']:+}%), {m['vs_vwap']} VWAP ({m['vs_vwap_pct']:+}%), "
+            f"{m['sym']} {m['price']} ({m['chg_pct']:+}%), {m.get('vs_vwap')} VWAP ({_s(m.get('vs_vwap_pct'))}%), "
             f"{m['vs_or']} åpningsområdet, siste 30 min {m.get('last30m_pct')}%"
             for m in ctx["market"] if m and m.get("chg_pct") is not None),
         "",
@@ -136,10 +156,11 @@ class TokenBudget:
 class Brain:
     def __init__(self, cfg, budget: TokenBudget):
         self.cfg, self.budget = cfg, budget
+        self.system = make_system(cfg)
         self.last_call = 0.0
 
     def plan_size(self, prompt: str) -> tuple[int, int]:
-        p = estimate_tokens(SYSTEM) + estimate_tokens(prompt)
+        p = estimate_tokens(self.system) + estimate_tokens(prompt)
         return p, self.cfg.max_completion_tokens
 
     def round_cap(self, rounds_left: int) -> int:
@@ -159,7 +180,7 @@ class Brain:
         if wait > 0 and self.last_call:
             time.sleep(wait)
         body = {"model": self.cfg.model,
-                "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
+                "messages": [{"role": "system", "content": self.system}, {"role": "user", "content": prompt}],
                 "temperature": 0.2, "max_completion_tokens": comp,
                 "reasoning_effort": self.cfg.reasoning_effort,
                 "response_format": {"type": "json_object"}}

@@ -139,3 +139,16 @@ def test_live_guards(monkeypatch):
     monkeypatch.setenv("ALPACA_API_KEY", "PKTEST")       # paper-nøkkel i live-modus
     with pytest.raises(SystemExit):
         Alpaca(Config())
+
+
+def test_system_prompt_unchanged_for_paper_and_scaled_for_live(monkeypatch):
+    from bot.config import Config
+    from bot.ai import make_system, SYSTEM
+    for k in ("LIVE_TRADING", "FRACTIONAL", "MAX_POSITION_USD", "MAX_TOTAL_USD", "MAX_POSITIONS", "DAILY_LOSS_USD", "ROUND_MINUTES"):
+        monkeypatch.delenv(k, raising=False)
+    assert make_system(Config()) == SYSTEM
+    monkeypatch.setenv("MAX_POSITION_USD", "35"); monkeypatch.setenv("MAX_TOTAL_USD", "90")
+    monkeypatch.setenv("MAX_POSITIONS", "3"); monkeypatch.setenv("DAILY_LOSS_USD", "8")
+    monkeypatch.setenv("FRACTIONAL", "true")
+    s = make_system(Config())
+    assert "maks 35 USD per posisjon" in s and "-8 USD" in s and "maks 3 posisjoner" in s and "brøkaksjer" in s

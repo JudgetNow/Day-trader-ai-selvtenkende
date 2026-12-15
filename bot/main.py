@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 
 from . import features as F
-from .ai import Brain, TokenBudget, build_prompt, estimate_tokens, SYSTEM
+from .ai import Brain, TokenBudget, build_prompt, estimate_tokens
 from .alpaca import Alpaca, DryRunBlocked
 from .config import Config
 from .journal import Journal
@@ -294,15 +294,17 @@ class Bot:
                "market": market, "positions": positions_ctx,
                "account": {"equity": snap["equity"], "day_pl": snap["day_pl"], "exposure": snap["exposure"],
                            "n_positions": len(snap["positions"]),
+                           "loss_limit": cfg.daily_loss_limit, "max_total": cfg.max_total_exposure,
+                           "max_n": cfg.max_positions,
                            "short_allowed": snap["equity"] >= cfg.min_equity_for_short}}
         last_round = sess["close"] - timedelta(minutes=cfg.no_entry_before_close)
         rounds_left = 1 + max(0, int((last_round - now).total_seconds() // (cfg.round_minutes * 60)))
         cap = self.brain.round_cap(rounds_left)
         prompt = build_prompt(ctx, cands, news)
-        while len(cands) > 5 and estimate_tokens(SYSTEM) + estimate_tokens(prompt) + cfg.max_completion_tokens > cap:
+        while len(cands) > 5 and estimate_tokens(self.brain.system) + estimate_tokens(prompt) + cfg.max_completion_tokens > cap:
             cands = cands[:-1]                       # kutt svakeste kandidat til forespørselen får plass
             prompt = build_prompt(ctx, cands, news)
-        self.journal.text(f"prompt-{rid}.txt", SYSTEM + "\n\n---\n\n" + prompt)
+        self.journal.text(f"prompt-{rid}.txt", self.brain.system + "\n\n---\n\n" + prompt)
 
         res = self.brain.decide(prompt, cap)
         save_state(cfg, self.state)
