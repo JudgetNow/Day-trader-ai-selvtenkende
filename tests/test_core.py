@@ -170,3 +170,15 @@ def test_live_log_only_posts_in_live_mode(monkeypatch):
     n = N.Notifier(st, False, live=True)
     n.live_log("2026-12-15", "runde 1"); n.live_log("2026-12-15", "runde 2")
     assert len(calls) == 3 and st["live_issue"] == 7     # ett issue + to kommentarer
+
+
+def test_parse_reply_tolerates_zero_usd():
+    from bot.ai import parse_reply
+    r = parse_reply('{"market_view":"x","decisions":['
+                    '{"symbol":"AAA","action":"hold","usd":0,"stop":0,"reason":"r"},'
+                    '{"symbol":"BBB","action":"close","usd":0,"reason":"r"},'
+                    '{"symbol":"CCC","action":"buy","usd":0,"reason":"r"},'
+                    '{"symbol":"DDD","action":"buy","usd":25,"stop":9.5,"reason":"r"}]}')
+    syms = [d["symbol"] for d in r["decisions"]]
+    assert syms == ["AAA", "BBB", "DDD"]                 # buy med usd 0 droppes, resten beholdes
+    assert r["decisions"][0]["usd"] is None and r["decisions"][0]["stop"] is None

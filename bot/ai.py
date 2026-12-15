@@ -125,12 +125,16 @@ def parse_reply(text: str) -> dict:
         act = str(d.get("action", "")).lower().strip()
         if not re.fullmatch(r"[A-Z]{1,5}", sym) or act not in ACTIONS:
             raise ValueError(f"ugyldig beslutning: {d}")
+        if act in ("buy", "short") and d.get("usd") in (0, 0.0, "0", "0.0"):
+            continue   # AI-en skrev usd 0 på et kjøp/short: ingen handel for denne aksjen, men resten av svaret brukes
         def num(k):
             v = d.get(k)
             if v in (None, ""):
                 return None
             v = float(v)
-            if v != v or v <= 0:
+            if v == 0:
+                return None   # 0 betyr "ikke oppgitt" (typisk for hold/close), ikke en feil
+            if v != v or v < 0:
                 raise ValueError(f"ugyldig {k}: {d.get(k)}")
             return v
         out.append({"symbol": sym, "action": act, "usd": num("usd"), "stop": num("stop"),
