@@ -1,0 +1,49 @@
+{
+ "dato": "2026-12-14",
+ "bot": "bot 3 (AI-styrt, Groq) – REPLAY",
+ "startkapital_usd": 97.0,
+ "sluttkapital_usd": 96.8,
+ "endring_usd": -0.2,
+ "endring_pst": -0.21,
+ "brukt_kapital_usd": 38.99,
+ "avkastning_pst_av_brukt_kapital": -0.51,
+ "antall_handler": 1,
+ "vinnere": 0,
+ "tapere": 1,
+ "laveste_egenkapital_usd": 96.8,
+ "dagsstopp_utløst": false,
+ "spy_endring_pst_åpning_til_stengning": -1.45,
+ "bot_minus_spy_prosentpoeng": 1.24,
+ "runder_totalt": 4,
+ "runder_uten_ai_svar": 0,
+ "tokens_brukt": 10874,
+ "token_tak": 20000,
+ "handler": [
+  {
+   "symbol": "HBAN",
+   "side": "long",
+   "qty": 3,
+   "entry": 13.03,
+   "exit": 12.9635,
+   "pnl": -0.2,
+   "opened": "2026-12-14 11:15:00-05:00",
+   "closed": "2026-12-14 11:25:00-05:00",
+   "reason": "stop loss",
+   "stop": 12.97
+  }
+ ],
+ "beslutninger": [
+  {
+   "round": "2026-12-14-1115",
+   "symbol": "HBAN",
+   "action": "buy",
+   "usd": 91.0,
+   "stop": 12.97,
+   "reason": "Positive price action (+3.25%), volume 2.3× normal, trading near opening range and under VWAP indicating upside potential.",
+   "outcome": "sendes",
+   "note": "3 stk à ca. 13.03 (maks 39.21 USD), stop 12.97"
+  }
+ ],
+ "feil": [],
+ "metode": "Replay: samme beslutningskode som live, simulert Alpaca. Kurser: IEX 5-min. Pool av aksjer bygget kun fra dagene før. Stopp fylles 0,05 % dårligere, lukking 0,03 % dårligere."
+}

@@ -1,0 +1,74 @@
+{
+ "dato": "2026-12-11",
+ "bot": "bot 3 (AI-styrt, Groq) – REPLAY",
+ "startkapital_usd": 97.0,
+ "sluttkapital_usd": 96.92,
+ "endring_usd": -0.08,
+ "endring_pst": -0.08,
+ "brukt_kapital_usd": 77.24,
+ "avkastning_pst_av_brukt_kapital": -0.1,
+ "antall_handler": 2,
+ "vinnere": 1,
+ "tapere": 1,
+ "laveste_egenkapital_usd": 96.73,
+ "dagsstopp_utløst": false,
+ "spy_endring_pst_åpning_til_stengning": 0.35,
+ "bot_minus_spy_prosentpoeng": -0.43,
+ "runder_totalt": 4,
+ "runder_uten_ai_svar": 2,
+ "tokens_brukt": 11090,
+ "token_tak": 20000,
+ "handler": [
+  {
+   "symbol": "MEI",
+   "side": "long",
+   "qty": 7,
+   "entry": 5.52,
+   "exit": 5.4873,
+   "pnl": -0.23,
+   "opened": "2026-12-11 11:15:00-05:00",
+   "closed": "2026-12-11 11:20:00-05:00",
+   "reason": "stop loss",
+   "stop": 5.49
+  },
+  {
+   "symbol": "AAL",
+   "side": "long",
+   "qty": 3,
+   "entry": 12.88,
+   "exit": 12.9311,
+   "pnl": 0.15,
+   "opened": "2026-12-11 11:15:00-05:00",
+   "closed": "2026-12-11 15:50:00-05:00",
+   "reason": "lukket av bot",
+   "stop": 12.82
+  }
+ ],
+ "beslutninger": [
+  {
+   "round": "2026-12-11-1115",
+   "symbol": "AAL",
+   "action": "buy",
+   "usd": 48.0,
+   "stop": 12.82,
+   "reason": "Strong +9% move, price above VWAP, high relative volume",
+   "outcome": "sendes",
+   "note": "3 stk à ca. 12.88 (maks 38.76 USD), stop 12.82"
+  },
+  {
+   "round": "2026-12-11-1115",
+   "symbol": "MEI",
+   "action": "buy",
+   "usd": 48.0,
+   "stop": 5.49,
+   "reason": "Very strong +28% move, price above VWAP, high relative volume",
+   "outcome": "sendes",
+   "note": "7 stk à ca. 5.52 (maks 38.76 USD), stop 5.49"
+  }
+ ],
+ "feil": [
+  "uleselig AI-svar: ugyldig usd: 0",
+  "uleselig AI-svar: ugyldig usd: 0"
+ ],
+ "metode": "Replay: samme beslutningskode som live, simulert Alpaca. Kurser: IEX 5-min. Pool av aksjer bygget kun fra dagene før. Stopp fylles 0,05 % dårligere, lukking 0,03 % dårligere."
+}
