@@ -1,0 +1,19 @@
+{
+  "dato": "2026-12-14",
+  "bot": "bot 3 (AI-styrt, Groq)",
+  "startkapital_usd": 2500.0,
+  "sluttkapital_usd": 2500.0,
+  "endring_usd": 0.0,
+  "endring_pst": 0.0,
+  "antall_symboler_handlet": 0,
+  "vinnere": 0,
+  "tapere": 0,
+  "handler": [],
+  "spy": {
+    "åpning": 707.63,
+    "stengning": 697.4,
+    "endring_pst_åpning_til_stengning": -1.45
+  },
+  "bot_minus_spy_prosentpoeng": 1.45,
+  "merknad": "Start = forrige dags sluttkapital. SPY er åpning til stengning (IEX-data)."
+}
