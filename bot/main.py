@@ -100,7 +100,10 @@ class Bot:
         positions = self.api.positions()
         orders = self.api.open_orders()
         eq = fnum(acct.get("equity"))
-        day_pl = eq - fnum(acct.get("last_equity"))
+        base = fnum(acct.get("last_equity"))
+        if base < 1:  # nyopprettet/nettopp finansiert konto: ingen forrige sluttkurs hos Alpaca
+            base = self.state.setdefault("day_start_equity", eq)
+        day_pl = eq - base
         pos = {}
         for p in positions:
             sym, qty = p["symbol"], fnum(p["qty"])
