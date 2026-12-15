@@ -1,0 +1,72 @@
+name: replay-test
+
+# Kjører bot 3 (samme beslutningskode som live) på HISTORISKE dager mot en simulert konto.
+# Sender ingen ordre noe sted: Alpaca brukes bare til å LESE gamle kurser og nyheter.
+# Startes bare for hånd (Actions -> replay-test -> Run workflow). Rører ikke den levende boten.
+on:
+  workflow_dispatch:
+    inputs:
+      dates:
+        description: "'last:1' (siste børsdag) eller datoer med komma, f.eks. 2026-12-14,2026-12-11 (maks 5)"
+        default: "last:1"
+      token_cap:
+        description: "Maks Groq-tokens per simulert dag (gratiskvoten er delt med live-boten!)"
+        default: "30000"
+      round_minutes:
+        description: "Minutter mellom AI-runder (multiplum av 5, minst 15)"
+        default: "90"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: replay-test
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Kjør replay
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          # Egen Groq-nøkkel hvis du har lagt inn GROQ_API_KEY_REPLAY, ellers den vanlige (da deles kvoten)
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY_REPLAY || secrets.GROQ_API_KEY }}
+        run: >
+          python -m replay.run
+          --dates "${{ inputs.dates }}"
+          --token-cap "${{ inputs.token_cap }}"
+          --round-minutes "${{ inputs.round_minutes }}"
+          --out results/replay
+
+      - name: Vis resultatet
+        if: always()
+        run: |
+          if [ -f results/replay/summary.md ]; then cat results/replay/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: replay-${{ github.run_id }}
+          path: results/replay/
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Lagre resultatene i repoet
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results/replay
+          git commit -m "Replay-resultat [skip ci]" || exit 0
+          git pull --rebase origin ${{ github.ref_name }}
+          git push origin HEAD:${{ github.ref_name }}
