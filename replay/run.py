@@ -96,6 +96,7 @@ def run_day(mod, ds, day: str, out: str, args) -> dict | None:
     if args.max_total: cfg.max_total_exposure = args.max_total
     if args.max_positions: cfg.max_positions = args.max_positions
     if args.daily_loss: cfg.daily_loss_limit = args.daily_loss
+    cfg.fractional = args.fractional
     cfg.dry_run = False                         # ordre går til simulatoren, aldri til Alpaca
     cfg.round_minutes = args.round_minutes
     cfg.daily_token_budget = args.token_cap
@@ -196,6 +197,7 @@ def main(argv=None, ds=None):
     ap.add_argument("--max-positions", type=int, default=0, help="overstyr maks antall posisjoner (kun replay)")
     ap.add_argument("--daily-loss", type=float, default=0, help="overstyr dagsstopp i USD (kun replay)")
     ap.add_argument("--lenient-zero", action="store_true", help="kun replay: 0 i usd/stop regnes som ikke oppgitt")
+    ap.add_argument("--fractional", action="store_true", help="brøkaksjer (kun kjøp)")
     ap.add_argument("--out", default="results/replay")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")

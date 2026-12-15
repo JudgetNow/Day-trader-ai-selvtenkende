@@ -107,3 +107,18 @@ def test_features():
     f = stock_features("ABC", snap, bars, daily, now, spy_chg=0.5)
     assert f["chg_pct"] == 3.0 and f["vs_vwap"] == "over" and f["vs_or"] == "over"
     assert f["rvol"] == pytest.approx(2.0, rel=0.05) and f["atr_d"] == 1.0 and f["vs_spy"] == "sterkere"
+
+
+def test_fractional_buy_only_when_enabled_and_fractionable():
+    import copy
+    cfg = copy.copy(CFG)
+    cfg.fractional, cfg.max_position_usd, cfg.max_total_exposure = True, 40.0, 97.0
+    s = st(equity=97.0, buying_power=97.0)
+    s["candidates"]["BIG"] = {"sym": "BIG", "price": 180.0, "atr5m": 0.5, "shortable": True, "fractionable": True}
+    s["candidates"]["NOF"] = {"sym": "NOF", "price": 180.0, "atr5m": 0.5, "shortable": True, "fractionable": False}
+    acts, rows = plan([d("BIG", "buy", 40, 178.0), d("NOF", "buy", 40, 178.0)], s, cfg)
+    assert len(acts) == 1 and acts[0]["symbol"] == "BIG" and 0 < acts[0]["qty"] < 1
+    assert acts[0]["notional"] <= 40.0
+    cfg.fractional = False
+    acts, _ = plan([d("BIG", "buy", 40, 178.0)], s, cfg)
+    assert acts == []

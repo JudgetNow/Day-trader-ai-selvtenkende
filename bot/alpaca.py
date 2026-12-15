@@ -118,16 +118,28 @@ class Alpaca:
         return out
 
     # ---------- ordre (sperret i dry_run) ----------
+    @staticmethod
+    def _q(qty):
+        q = float(qty)
+        return str(int(q)) if q == int(q) else f"{q:.3f}".rstrip("0")
+
     def submit_entry(self, symbol, side, qty, limit_price, stop_price):
         """Inngang med limit + stop loss festet (OTO). Stoppen ligger hos Alpaca og virker selv om boten stopper."""
-        body = {"symbol": symbol, "qty": str(int(qty)), "side": side, "type": "limit",
+        body = {"symbol": symbol, "qty": self._q(qty), "side": side, "type": "limit",
                 "limit_price": f"{limit_price:.2f}", "time_in_force": "day", "order_class": "oto",
                 "stop_loss": {"stop_price": f"{stop_price:.2f}"},
                 "client_order_id": f"ai-{uuid.uuid4().hex[:20]}"}
-        return self._write("POST", "/v2/orders", json=body)
+        try:
+            return self._write("POST", "/v2/orders", json=body)
+        except requests.HTTPError:
+            if float(qty) == int(float(qty)):
+                raise
+            # Brøkantall: hvis Alpaca ikke tillater OTO, send vanlig limit. Stopp legges av safety() i neste kontroll.
+            body.pop("order_class"); body.pop("stop_loss")
+            return self._write("POST", "/v2/orders", json=body)
 
     def submit_stop(self, symbol, side, qty, stop_price):
-        body = {"symbol": symbol, "qty": str(int(qty)), "side": side, "type": "stop",
+        body = {"symbol": symbol, "qty": self._q(qty), "side": side, "type": "stop",
                 "stop_price": f"{stop_price:.2f}", "time_in_force": "day",
                 "client_order_id": f"ai-stop-{uuid.uuid4().hex[:16]}"}
         return self._write("POST", "/v2/orders", json=body)

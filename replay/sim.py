@@ -183,7 +183,7 @@ class ReplayAlpaca:
 
     # ---------- ordre ----------
     def _order(self, symbol, side, qty, typ, **kw):
-        o = {"id": uuid.uuid4().hex, "symbol": symbol, "side": side, "qty": str(int(qty)), "filled_qty": "0",
+        o = {"id": uuid.uuid4().hex, "symbol": symbol, "side": side, "qty": str(float(qty)), "filled_qty": "0",
              "type": typ, "status": "new", "created_at": _iso(self.clock), **kw}
         self.orders.append(o)
         return o
@@ -240,7 +240,7 @@ class ReplayAlpaca:
         T = self.clock
         for o in [o for o in self.orders if o["type"] == "limit"]:
             self.orders.remove(o)                                     # ufylte inngangs-ordre utløper
-            sym, qty = o["symbol"], int(o["qty"])
+            sym, qty = o["symbol"], float(o["qty"])
             b = self.bar_at(sym, T)
             if not b or sym in self.pos:
                 continue

@@ -34,6 +34,9 @@ on:
       lenient_zero:
         description: "true = 0 i usd/stop tolkes som ikke oppgitt (kun replay)"
         default: "false"
+      fractional:
+        description: "true = brøkaksjer (kun kjøp)"
+        default: "false"
       out:
         description: "Mappe for resultatene under results/"
         default: "replay"
@@ -74,6 +77,7 @@ jobs:
           --max-positions "${{ inputs.max_positions }}"
           --daily-loss "${{ inputs.daily_loss }}"
           ${{ inputs.lenient_zero == 'true' && '--lenient-zero' || '' }}
+          ${{ inputs.fractional == 'true' && '--fractional' || '' }}
           --out "results/${{ inputs.out }}"
 
       - name: Vis resultatet

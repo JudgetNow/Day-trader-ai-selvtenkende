@@ -108,7 +108,12 @@ def plan(decisions: list[dict], st: dict, cfg) -> tuple[list[dict], list[dict]]:
         limit = round_px(price * (1 + LIMIT_BUFFER) if side == "buy" else price * (1 - LIMIT_BUFFER))
         # antall regnes mot den høyeste prisen ordren kan få, så posisjonen aldri passerer grensen
         qty = math.floor(usd / (price * (1 + LIMIT_BUFFER)))
-        if qty < 1:
+        if cfg.fractional and side == "buy" and c.get("fractionable"):
+            qty = math.floor(usd / (price * (1 + LIMIT_BUFFER)) * 1000) / 1000   # 3 desimaler, rundet ned
+            if qty * price * (1 + LIMIT_BUFFER) < 1.0:
+                row.update(outcome="avvist", note=f"under 1 USD (ledig {usd:.2f} USD)")
+                continue
+        if qty < 1 and not (cfg.fractional and side == "buy" and c.get("fractionable") and qty > 0):
             row.update(outcome="avvist", note=f"plass til 0 hele aksjer (ledig {usd:.2f} USD)")
             continue
         stop, stop_note = check_stop(price, side, d.get("stop"), c.get("atr5m"), cfg)

@@ -225,7 +225,8 @@ class Bot:
             avg = float(d["v"].tail(20).mean()) if len(d) >= 5 else None
             rows.append({"sym": s, "price": px, "abs_move": abs(px / prev - 1) * 100,
                          "rvol_est": vol / (avg * elapsed_frac) if avg else None, "dollar_vol": vol * px,
-                         "shortable": bool(assets[s].get("shortable") and assets[s].get("easy_to_borrow"))})
+                         "shortable": bool(assets[s].get("shortable") and assets[s].get("easy_to_borrow")),
+                         "fractionable": bool(assets[s].get("fractionable"))})
         ranked = F.coarse_score(rows)
         return ranked[:cfg.max_candidates], snaps, len(syms)
 
@@ -269,6 +270,7 @@ class Bot:
             f = feats.get(c["sym"])
             if f:
                 f["shortable"] = c["shortable"]
+                f["fractionable"] = c.get("fractionable", False)
                 cands.append(f)
         raw_news = self.api.news(cand_syms + pos_syms)
         news = {}

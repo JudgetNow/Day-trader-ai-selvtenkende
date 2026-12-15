@@ -26,6 +26,8 @@ class Config:
     model: str = field(default_factory=lambda: _env("GROQ_MODEL", "openai/gpt-oss-120b"))
 
     dry_run: bool = field(default_factory=lambda: _env("DRY_RUN", True, bool))
+    # Brøkaksjer (kun kjøp, kun aksjer Alpaca merker som fractionable). AV som standard: live-oppførselen er uendret.
+    fractional: bool = field(default_factory=lambda: _env("FRACTIONAL", False, bool))
     one_round: bool = field(default_factory=lambda: _env("ONE_ROUND", False, bool))
 
     # --- Kontosjekk: stopper hvis saldoen ikke ser ut som den riktige kontoen (ca. 2 500 USD) ---
