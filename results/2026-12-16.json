@@ -12,8 +12,12 @@
   "vinnere": 0,
   "tapere": 0,
   "handler": [],
-  "spy": null,
-  "bot_minus_spy_prosentpoeng": null,
+  "spy": {
+    "åpning": 691.97,
+    "stengning": 696.11,
+    "endring_pst_åpning_til_stengning": 0.6
+  },
+  "bot_minus_spy_prosentpoeng": -0.6,
   "brukt_kapital_minus_spy_prosentpoeng": null,
   "merknad": "Start = forrige dags sluttkapital. Avkastning av brukt kapital = dagens resultat delt på kapitalen som faktisk var i handler (rettferdig på tvers av ulike kontostørrelser). SPY er åpning til stengning (IEX-data)."
 }
