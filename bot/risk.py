@@ -60,7 +60,7 @@ def plan(decisions: list[dict], st: dict, cfg) -> tuple[list[dict], list[dict]]:
             if pos and d.get("stop"):
                 new, old, px = d["stop"], pos.get("stop"), pos["price"]
                 tighter = old is None or (new > old if pos["side"] == "long" else new < old)
-                correct_side = new < px * 0.998 if pos["side"] == "long" else new > px * 1.002
+                correct_side = new < px * 0.98 if pos["side"] == "long" else new > px * 1.02
                 if tighter and correct_side and pos.get("stop_order_id"):
                     actions.append({"type": "tighten", "symbol": sym, "order_id": pos["stop_order_id"],
                                     "stop": round_px(new), "old": old})
