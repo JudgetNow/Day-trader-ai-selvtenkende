@@ -58,7 +58,7 @@ class Config:
     min_today_volume: int = field(default_factory=lambda: _env("MIN_TODAY_VOLUME", 20000, int))  # IEX-volum
 
     # --- Stop loss (prosent av kurs) ---
-      min_stop_pct: float = 2.0
+    min_stop_pct: float = 2.0
     max_stop_pct: float = 5.0               # 5 % av 200 USD = maks ca. 10 USD tap per posisjon ved stopp
     default_stop_atr5_mult: float = 2.0     # standard-stopp hvis AI-en ikke gir et gyldig nivå
 
