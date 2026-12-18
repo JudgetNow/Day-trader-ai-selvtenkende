@@ -42,7 +42,7 @@ def entry_signal(f: dict | None, closed: float | None, mkt_ok: bool):
     if px - hi > max_ext:
         return False, f"for sent: {px - hi:.2f} over toppen (maks {max_ext:.2f})", None, 0
     rv = f.get("rvol")
-    if rv is not None and rv < 0.6:
+    if rv is not None and rv < float(__import__('os').environ.get('ORB_MIN_RVOL','0.6')):
         return False, f"lavt volum (rvol {rv})", None, 0
     stop = lo
     if atr_d:

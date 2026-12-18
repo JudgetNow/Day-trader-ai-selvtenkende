@@ -82,7 +82,9 @@ jobs:
           FRACTIONAL: "true"
           # ORB-strategi (18.12): kode bestemmer, AI bare veto. Kun likvide ETF-er/mega-cap, maks 2 kjøp per dag.
           STRATEGY: "orb"
-          ORB_UNIVERSE: "SPY,QQQ,SMH,TQQQ,SOXL,NVDA"
+          ORB_UNIVERSE: "SPY,QQQ,SMH,NVDA"
+          ORB_MIN_RVOL: "1.0"
+          ORB_NO_ENTRY_BEFORE_CLOSE: "270"
           ORB_MAX_TRADES: "2"
           ORB_ENTRY_AFTER_OPEN: "15"
           MAX_PRICE: "2000"
@@ -90,7 +92,7 @@ jobs:
           MAX_POSITION_USD: "60"
           MAX_TOTAL_USD: "90"
           MAX_POSITIONS: "1"
-          DAILY_LOSS_USD: "8"
+          DAILY_LOSS_USD: "1.5"
           ROUND_MINUTES: ${{ (github.event_name == 'workflow_dispatch' && inputs.round_minutes) || '10' }}
           DAILY_TOKEN_BUDGET: "150000"
           JOURNAL_DIR: journal-live
