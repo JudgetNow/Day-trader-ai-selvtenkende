@@ -84,6 +84,7 @@ jobs:
           STRATEGY: "orb"
           ORB_UNIVERSE: "SPY,QQQ,SMH,TQQQ,SOXL,NVDA"
           ORB_MAX_TRADES: "2"
+          ORB_ENTRY_AFTER_OPEN: "15"
           MAX_PRICE: "2000"
           MIN_STOP_PCT: "0.6"
           MAX_POSITION_USD: "60"
