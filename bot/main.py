@@ -291,6 +291,20 @@ class Bot:
             for s in universe:
                 if s in snap["positions"] or s in entered:      # ingen re-entry i samme aksje samme dag
                     continue
+                if {s, *snap["positions"].keys()} >= {"SMH", "NVDA"}:   # aldri SMH og NVDA samtidig (høy korrelasjon)
+                    notes.append(f"{s}: nei (SMH og NVDA ikke samtidig)")
+                    continue
+                lx = self.state.get("orb_last_exit")
+                if lx and (pd.Timestamp.now(tz="UTC") - pd.Timestamp(lx)).total_seconds() < cfg.orb_cooldown_min * 60:
+                    notes.append(f"{s}: nei (pause {cfg.orb_cooldown_min} min etter exit)")
+                    continue
+                q = (snaps.get(s) or {}).get("latestQuote") or {}
+                ap, bp = q.get("ap") or 0, q.get("bp") or 0
+                if ap > 0 and bp > 0 and ap >= bp:
+                    sp = (ap - bp) / ((ap + bp) / 2) * 100
+                    if sp > cfg.orb_max_spread_pct:
+                        notes.append(f"{s}: nei (spread {sp:.3f}% > {cfg.orb_max_spread_pct}%)")
+                        continue
                 ok, why, stop, strength = O.entry_signal(feats.get(s), O.last_closed_close(b5.get(s, []), now), mkt)
                 notes.append(f"{s}: {'SIGNAL' if ok else 'nei'} ({why})")
                 if ok:
@@ -322,10 +336,14 @@ class Bot:
             self.journal.decision(rid, r)
         self.journal.round({"round": rid, "strategy": "orb", "equity": snap["equity"], "day_pl": round(snap["day_pl"], 2),
                             "market_ok": mkt, "trades_today": self.state.get("orb_trades", 0), "n_actions": len(actions)})
+        start_eq = snap["equity"] - snap["day_pl"]
+        bot_pct = snap["day_pl"] / start_eq * 100 if start_eq else 0.0
+        bench = f"**Bot i dag: {bot_pct:+.2f} %, SPY i dag: {spy_chg:+.2f} %, forskjell {bot_pct - spy_chg:+.2f} %-poeng.**" if spy_chg is not None else "(SPY-sammenligning mangler)"
         md = [f"### Runde {rid} ORB {'(DRY RUN)' if cfg.dry_run else ''}",
               f"Egenkapital {snap['equity']:.2f} USD, dagens resultat {snap['day_pl']:+.2f} USD, {len(snap['positions'])} posisjoner, "
               f"trades i dag {self.state.get('orb_trades', 0)}/{cfg.orb_max_trades}, marked OK: {'ja' if mkt else 'nei'}, "
               f"entry-vindu: {'ja' if entries_allowed else 'nei'}. Tokens i dag: {self.state['tokens_used']}/{cfg.daily_token_budget}.",
+              bench,
               "\n".join(f"- {n}" for n in notes) or "(ingen signaler vurdert)"]
         if rows:
             md.append("| Aksje | Beslutning | Begrunnelse | Utfall |\n|---|---|---|---|\n" + "\n".join(
@@ -477,6 +495,7 @@ class Bot:
                             self.api.cancel_order(o["id"])
                     time.sleep(1)
                     self.api.close_position(a["symbol"])
+                self.state["orb_last_exit"] = pd.Timestamp.now(tz="UTC").isoformat()
             elif a["type"] == "tighten":
                 desc = f"STRAM STOP {a['symbol']} {a['old']} -> {a['stop']}"
                 if not self.cfg.dry_run:

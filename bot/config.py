@@ -83,6 +83,8 @@ class Config:
     orb_entry_after_open: int = field(default_factory=lambda: _env("ORB_ENTRY_AFTER_OPEN", 30, int))   # min etter åpning (10:00 ET)
     orb_no_entry_before_close: int = field(default_factory=lambda: _env("ORB_NO_ENTRY_BEFORE_CLOSE", 90, int))  # ingen entry etter 14:30 ET
     orb_min_hold: int = field(default_factory=lambda: _env("ORB_MIN_HOLD", 20, int))             # ingen discretionary exit før dette (stopp gjelder alltid)
+    orb_cooldown_min: int = field(default_factory=lambda: _env("ORB_COOLDOWN_MIN", 15, int))     # pause etter exit før ny entry
+    orb_max_spread_pct: float = field(default_factory=lambda: _env("ORB_MAX_SPREAD_PCT", 0.05, float))  # hopp over entry hvis spread > dette (%)
     orb_veto: bool = field(default_factory=lambda: _env("ORB_VETO", True, bool))                 # AI som veto
 
     journal_dir: str = field(default_factory=lambda: _env("JOURNAL_DIR", "journal"))
