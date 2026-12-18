@@ -1,0 +1,23 @@
+{
+  "dato": "2026-12-17",
+  "bot": "bot 3 (AI-styrt, Groq)",
+  "startkapital_usd": 2500.0,
+  "sluttkapital_usd": 2500.0,
+  "endring_usd": 0.0,
+  "endring_pst": 0.0,
+  "brukt_kapital_usd": 0,
+  "andel_av_konto_brukt_pst": 0.0,
+  "avkastning_pst_av_brukt_kapital": null,
+  "antall_symboler_handlet": 0,
+  "vinnere": 0,
+  "tapere": 0,
+  "handler": [],
+  "spy": {
+    "åpning": 704.89,
+    "stengning": 719.07,
+    "endring_pst_åpning_til_stengning": 2.01
+  },
+  "bot_minus_spy_prosentpoeng": -2.01,
+  "brukt_kapital_minus_spy_prosentpoeng": null,
+  "merknad": "Start = forrige dags sluttkapital. Avkastning av brukt kapital = dagens resultat delt på kapitalen som faktisk var i handler (rettferdig på tvers av ulike kontostørrelser). SPY er åpning til stengning (IEX-data)."
+}
