@@ -85,6 +85,7 @@ class Config:
     orb_min_hold: int = field(default_factory=lambda: _env("ORB_MIN_HOLD", 20, int))             # ingen discretionary exit før dette (stopp gjelder alltid)
     orb_cooldown_min: int = field(default_factory=lambda: _env("ORB_COOLDOWN_MIN", 15, int))     # pause etter exit før ny entry
     orb_max_spread_pct: float = field(default_factory=lambda: _env("ORB_MAX_SPREAD_PCT", 0.05, float))  # hopp over entry hvis spread > dette (%)
+    orb_veto_shadow: bool = field(default_factory=lambda: _env("ORB_VETO_SHADOW", False, bool))   # AI-veto logges, men blokkerer ikke
     orb_veto: bool = field(default_factory=lambda: _env("ORB_VETO", True, bool))                 # AI som veto
 
     journal_dir: str = field(default_factory=lambda: _env("JOURNAL_DIR", "journal"))

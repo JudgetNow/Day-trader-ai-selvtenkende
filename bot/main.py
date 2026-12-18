@@ -318,6 +318,10 @@ class Bot:
                 for n in (self.api.news([s], 24).get(s) or [])[:3]:
                     nws.append(f"{n.get('headline', '')[:120]}")
                 veto = self.brain.veto(s, f, nws, f"SPY {spy_f.get('chg_pct') if spy_f else '?'}% {spy_f.get('vs_vwap') if spy_f else ''} VWAP")
+            if veto["veto"] and cfg.orb_veto_shadow:
+                notes.append(f"{s}: AI-VETO i skygge-modus, kjøper likevel ({veto['reason']})")
+                self.journal.event("shadow_veto", f"{s}: {veto['reason']}"[:500])
+                veto = {"veto": False, "reason": f"skygge-veto: {veto['reason']}"}
             if veto["veto"]:
                 notes.append(f"{s}: AI-VETO ({veto['reason']})")
                 decisions.append({"symbol": s, "action": "hold", "usd": None, "stop": None, "reason": f"AI-veto: {veto['reason']}"})
