@@ -15,6 +15,7 @@ from .alpaca import Alpaca, DryRunBlocked
 from .config import Config
 from .journal import Journal
 from .notify import Notifier
+from . import orb as O
 from .risk import default_stop, plan, round_px
 
 log = logging.getLogger("bot")
@@ -246,8 +247,97 @@ class Bot:
         return ranked[:cfg.max_candidates], snaps, len(syms)
 
     # ---------- én runde ----------
+    def run_round_orb(self, sess, force_entries=False):
+        """Regelstyrt ORB: koden bestemmer entry/exit/stop. AI-en kan bare gi veto på ett ferdig kjøpssignal."""
+        cfg = self.cfg
+        self.state["rounds"] += 1
+        rid = f"{self.day}-{now_ny():%H%M}"
+        snap = self.snapshot()
+        self.safety(snap)
+        if not cfg.dry_run:
+            self.cancel_stale_entries(snap)
+        now = now_ny()
+        min_to_close = int((sess["close"] - now).total_seconds() // 60)
+        in_window = (now >= sess["open"] + timedelta(minutes=cfg.orb_entry_after_open)
+                     and min_to_close > cfg.orb_no_entry_before_close)
+        trades = int(self.state.get("orb_trades", 0))
+        entered = self.state.setdefault("orb_entered", {})
+        entries_allowed = (not self.state["halted"]) and (in_window or force_entries) and trades < cfg.orb_max_trades
+        pos_syms = list(snap["positions"].keys())
+        if not entries_allowed and not pos_syms:
+            log.info("Runde %s: ORB, ingen entry tillatt (vindu=%s, trades=%d/%d) og ingen posisjoner", rid,
+                     in_window, trades, cfg.orb_max_trades)
+            return
+        universe = [s.strip().upper() for s in cfg.orb_universe.split(",") if s.strip()]
+        need = list(dict.fromkeys(universe + pos_syms + ["SPY"]))
+        snaps = self.api.snapshots(need)
+        b5 = self.api.bars(need, "5Min", datetime.now(timezone.utc) - timedelta(days=16))
+        dly = self.api.bars(need, "1Day", datetime.now(timezone.utc) - timedelta(days=40))
+        spy_f = F.stock_features("SPY", snaps.get("SPY"), b5.get("SPY", []), dly.get("SPY", []), now)
+        spy_chg = spy_f["chg_pct"] if spy_f else None
+        feats = {s: F.stock_features(s, snaps.get(s), b5.get(s, []), dly.get(s, []), now, spy_chg) for s in need}
+        mkt = O.market_ok(spy_f)
+        assets = self.assets()
+        decisions, cands, notes = [], {}, []
+        # 1) åpne posisjoner: momentum-exit
+        for s, p in snap["positions"].items():
+            t_in = entered.get(s)
+            held = (pd.Timestamp.now(tz="UTC") - pd.Timestamp(t_in)).total_seconds() / 60 if t_in else 999
+            close, why = O.exit_signal(feats.get(s), O.last_closed_close(b5.get(s, []), now), held, cfg.orb_min_hold)
+            decisions.append({"symbol": s, "action": "close" if close else "hold", "usd": None, "stop": None, "reason": why})
+        # 2) nye entries: best signal først, maks én per runde
+        sigs = []
+        if entries_allowed:
+            for s in universe:
+                if s in snap["positions"] or s in entered:      # ingen re-entry i samme aksje samme dag
+                    continue
+                ok, why, stop, strength = O.entry_signal(feats.get(s), O.last_closed_close(b5.get(s, []), now), mkt)
+                notes.append(f"{s}: {'SIGNAL' if ok else 'nei'} ({why})")
+                if ok:
+                    sigs.append((strength, s, why, stop))
+        sigs.sort(reverse=True)
+        for strength, s, why, stop in sigs[:1]:
+            f = feats[s]
+            veto = {"veto": False, "reason": "veto av"}
+            if cfg.orb_veto:
+                nws = []
+                for n in (self.api.news([s], 24).get(s) or [])[:3]:
+                    nws.append(f"{n.get('headline', '')[:120]}")
+                veto = self.brain.veto(s, f, nws, f"SPY {spy_f.get('chg_pct') if spy_f else '?'}% {spy_f.get('vs_vwap') if spy_f else ''} VWAP")
+            if veto["veto"]:
+                notes.append(f"{s}: AI-VETO ({veto['reason']})")
+                decisions.append({"symbol": s, "action": "hold", "usd": None, "stop": None, "reason": f"AI-veto: {veto['reason']}"})
+                continue
+            a = assets.get(s) or {}
+            cands[s] = {**f, "shortable": False, "fractionable": bool(a.get("fractionable"))}
+            decisions.append({"symbol": s, "action": "buy", "usd": cfg.max_position_usd, "stop": stop,
+                              "reason": f"{why}. {veto['reason']}"})
+        st = {"equity": snap["equity"], "exposure": snap["exposure"], "n_positions": len(snap["positions"]),
+              "pending_entries": len(snap["entries"]), "positions": snap["positions"], "candidates": cands,
+              "entries_allowed": entries_allowed, "halted": self.state["halted"], "buying_power": snap["buying_power"]}
+        actions, rows = plan(decisions, st, cfg)
+        for a in actions:
+            self.execute(a, rid)
+        for r in rows:
+            self.journal.decision(rid, r)
+        self.journal.round({"round": rid, "strategy": "orb", "equity": snap["equity"], "day_pl": round(snap["day_pl"], 2),
+                            "market_ok": mkt, "trades_today": self.state.get("orb_trades", 0), "n_actions": len(actions)})
+        md = [f"### Runde {rid} ORB {'(DRY RUN)' if cfg.dry_run else ''}",
+              f"Egenkapital {snap['equity']:.2f} USD, dagens resultat {snap['day_pl']:+.2f} USD, {len(snap['positions'])} posisjoner, "
+              f"trades i dag {self.state.get('orb_trades', 0)}/{cfg.orb_max_trades}, marked OK: {'ja' if mkt else 'nei'}, "
+              f"entry-vindu: {'ja' if entries_allowed else 'nei'}. Tokens i dag: {self.state['tokens_used']}/{cfg.daily_token_budget}.",
+              "\n".join(f"- {n}" for n in notes) or "(ingen signaler vurdert)"]
+        if rows:
+            md.append("| Aksje | Beslutning | Begrunnelse | Utfall |\n|---|---|---|---|\n" + "\n".join(
+                f"| {r['symbol']} | {r['action']} | {r['reason']} | {r['outcome']}: {r['note']} |" for r in rows))
+        self.journal.summary("\n\n".join(md))
+        self.notify.live_log(self.day, "\n\n".join(md))
+        save_state(cfg, self.state)
+
     def run_round(self, sess, force_entries=False):
         cfg = self.cfg
+        if cfg.strategy == "orb":
+            return self.run_round_orb(sess, force_entries)
         t0 = time.time()
         self.state["rounds"] += 1
         rid = f"{self.day}-{now_ny():%H%M}"
@@ -372,6 +462,8 @@ class Bot:
             if a["type"] == "enter":
                 desc = (f"{'KJØP' if a['side'] == 'buy' else 'SHORT'} {a['qty']} {a['symbol']} limit {a['limit']} "
                         f"stop {a['stop']} (maks {a['notional']} USD)")
+                self.state["orb_trades"] = int(self.state.get("orb_trades", 0)) + 1
+                self.state.setdefault("orb_entered", {})[a["symbol"]] = pd.Timestamp.now(tz="UTC").isoformat()
                 if not self.cfg.dry_run:
                     self.api.submit_entry(a["symbol"], a["side"], a["qty"], a["limit"], a["stop"])
                     # husk AI-ens stop: faller ordren tilbake til vanlig limit (brøkaksjer), legger safety() inn denne

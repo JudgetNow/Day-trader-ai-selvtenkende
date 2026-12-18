@@ -53,12 +53,12 @@ class Config:
 
     # --- Utvalg ---
     max_candidates: int = 20
-    max_price: float = 200.0                # kun aksjer under 200 USD
+    max_price: float = field(default_factory=lambda: _env("MAX_PRICE", 200.0, float))   # kun aksjer under 200 USD
     min_price: float = field(default_factory=lambda: _env("MIN_PRICE", 3.0, float))
     min_today_volume: int = field(default_factory=lambda: _env("MIN_TODAY_VOLUME", 20000, int))  # IEX-volum
 
     # --- Stop loss (prosent av kurs) ---
-    min_stop_pct: float = 2.0
+    min_stop_pct: float = field(default_factory=lambda: _env("MIN_STOP_PCT", 2.0, float))
     max_stop_pct: float = 5.0               # 5 % av 200 USD = maks ca. 10 USD tap per posisjon ved stopp
     default_stop_atr5_mult: float = 2.0     # standard-stopp hvis AI-en ikke gir et gyldig nivå
 
@@ -75,6 +75,15 @@ class Config:
     max_tokens_per_call: int = 7_000        # én samtale per runde, godt under 8K per minutt
     max_completion_tokens: int = 2_500
     reasoning_effort: str = "low"
+
+    # --- Strategi: "ai" = AI-en bestemmer (gammel). "orb" = kode bestemmer (opening range breakout), AI bare veto ---
+    strategy: str = field(default_factory=lambda: _env("STRATEGY", "ai"))
+    orb_universe: str = field(default_factory=lambda: _env("ORB_UNIVERSE", "SPY,QQQ,SMH,TQQQ,SOXL,NVDA"))
+    orb_max_trades: int = field(default_factory=lambda: _env("ORB_MAX_TRADES", 2, int))          # nye kjøp per dag
+    orb_entry_after_open: int = field(default_factory=lambda: _env("ORB_ENTRY_AFTER_OPEN", 30, int))   # min etter åpning (10:00 ET)
+    orb_no_entry_before_close: int = field(default_factory=lambda: _env("ORB_NO_ENTRY_BEFORE_CLOSE", 90, int))  # ingen entry etter 14:30 ET
+    orb_min_hold: int = field(default_factory=lambda: _env("ORB_MIN_HOLD", 20, int))             # ingen discretionary exit før dette (stopp gjelder alltid)
+    orb_veto: bool = field(default_factory=lambda: _env("ORB_VETO", True, bool))                 # AI som veto
 
     journal_dir: str = field(default_factory=lambda: _env("JOURNAL_DIR", "journal"))
     state_dir: str = field(default_factory=lambda: _env("STATE_DIR", "state"))

@@ -24,9 +24,9 @@ on:
         description: "Skriv JA-EKTE-PENGER for å tillate ekte ordrer"
         default: ""
       round_minutes:
-        description: "Minutter mellom runder (standard 30)"
+        description: "Minutter mellom runder (standard 10)"
         type: string
-        default: "30"
+        default: "10"
       one_round:
         description: "Kjør én runde og avslutt (test)"
         type: boolean
@@ -80,11 +80,17 @@ jobs:
           EQUITY_TOLERANCE: "0.3"
           LIVE_EQUITY_FLOOR: "85"
           FRACTIONAL: "true"
-          MAX_POSITION_USD: "35"
+          # ORB-strategi (18.12): kode bestemmer, AI bare veto. Kun likvide ETF-er/mega-cap, maks 2 kjøp per dag.
+          STRATEGY: "orb"
+          ORB_UNIVERSE: "SPY,QQQ,SMH,TQQQ,SOXL,NVDA"
+          ORB_MAX_TRADES: "2"
+          MAX_PRICE: "2000"
+          MIN_STOP_PCT: "0.6"
+          MAX_POSITION_USD: "60"
           MAX_TOTAL_USD: "90"
-          MAX_POSITIONS: "3"
+          MAX_POSITIONS: "1"
           DAILY_LOSS_USD: "8"
-          ROUND_MINUTES: ${{ (github.event_name == 'workflow_dispatch' && inputs.round_minutes) || '30' }}
+          ROUND_MINUTES: ${{ (github.event_name == 'workflow_dispatch' && inputs.round_minutes) || '10' }}
           DAILY_TOKEN_BUDGET: "150000"
           JOURNAL_DIR: journal-live
           STATE_DIR: state

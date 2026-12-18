@@ -208,3 +208,38 @@ class Brain:
             return {"ok": True, "result": parse_reply(raw), "raw": raw, "usage": usage, "ratelimit": hdr}
         except (ValueError, TypeError) as e:
             return {"ok": False, "error": f"uleselig AI-svar: {e}", "raw": raw, "usage": usage, "ratelimit": hdr}
+
+
+VETO_SYSTEM = ("Du er risikovakt for en regelstyrt intradag-bot (amerikanske aksjer/ETF-er). Koden har funnet et "
+               "kjøpssignal. Du kan bare si JA eller NEI, ikke finne på handler. Si veto (true) KUN ved konkrete "
+               "røde flagg i nyhetene eller dataene (f.eks. regnskaps-/rettssak-/handelsstans-nyhet, ekstrem gap, "
+               "tydelig svekket marked). Uten klare røde flagg: veto false. Svar KUN med JSON: "
+               '{"veto":true|false,"reason":"<kort>"}')
+
+
+def veto(self, sym: str, f: dict, news: list, market: str) -> dict:
+    """Ett lite kall (ca. 600-900 tokens). Svikter det, blir det INGEN veto (regelen får bestemme)."""
+    prompt = (f"Signal: KJØP {sym}. Kurs {f.get('price')}, {f.get('vs_vwap')} VWAP, åpningsområde "
+              f"{f.get('or_low')}-{f.get('or_high')}, rvol {f.get('rvol')}, endring i dag {f.get('chg_pct')}%, "
+              f"dagsATR {f.get('atr_d_pct')}%. Marked: {market}. Nyheter: {' / '.join(news) or '(ingen)'}")
+    need = estimate_tokens(VETO_SYSTEM) + estimate_tokens(prompt) + 300
+    if need > self.budget.remaining():
+        return {"veto": False, "reason": "tokenbudsjett: ingen veto-sjekk"}
+    body = {"model": self.cfg.model,
+            "messages": [{"role": "system", "content": VETO_SYSTEM}, {"role": "user", "content": prompt}],
+            "temperature": 0.1, "max_completion_tokens": 300, "reasoning_effort": self.cfg.reasoning_effort,
+            "response_format": {"type": "json_object"}}
+    try:
+        r = requests.post(GROQ_URL, json=body, timeout=60, headers={"Authorization": f"Bearer {self.cfg.groq_key}"})
+        if r.status_code != 200:
+            return {"veto": False, "reason": f"Groq {r.status_code}: ingen veto-sjekk"}
+        data = r.json()
+        self.budget.add((data.get("usage") or {}).get("total_tokens") or need)
+        raw = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+        out = json.loads(re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip(), flags=re.S))
+        return {"veto": out.get("veto") is True, "reason": str(out.get("reason", ""))[:200]}
+    except Exception as e:  # noqa: BLE001
+        return {"veto": False, "reason": f"veto-feil ({str(e)[:80]}): ingen veto"}
+
+
+Brain.veto = veto
