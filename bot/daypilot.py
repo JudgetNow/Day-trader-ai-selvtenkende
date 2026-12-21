@@ -65,7 +65,7 @@ class Unavailable(Exception):
 def request(service, **args):
     url = ENDPOINTS[service]
     if service == "groq":
-        key = os.getenv("PILOT_GROQ")
+        key = os.getenv("PILOT_GROQ", "").strip()
         if not key:
             raise Unavailable("Groq key missing")
         headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
@@ -76,11 +76,28 @@ def request(service, **args):
             raise Unavailable("Expected Alpaca paper credentials")
         headers = {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret}
         req = Request(url + "?" + urlencode(args), headers=headers, method="GET")
+    req.add_header("User-Agent", "DayPilot/1.0 (Python urllib)")
+    req.add_header("Accept", "application/json")
     try:
         with build_opener(NoRedirect).open(req, timeout=18 if service == "groq" else 8) as r:
             return json.load(r)
     except HTTPError as e:
-        raise Unavailable(f"{service} HTTP {e.code}") from None
+        detail = ""
+        if service == "groq":
+            try:
+                err = json.loads(e.read(8192)).get("error", {})
+                desc = str(err.get("message","")).lower()
+                if "model" in desc:
+                    detail = " (model access or parameters)"
+                elif "permission" in desc or "access" in desc:
+                    detail = " (permissions)"
+                elif "api key" in desc:
+                    detail = " (key)"
+                else:
+                    detail = " (API rejection)"
+            except (OSError, ValueError, AttributeError):
+                detail = " (non-JSON error)"
+        raise Unavailable(f"{service} HTTP {e.code}{detail}") from None
     except (TimeoutError, URLError, OSError, ValueError):
         raise Unavailable(f"{service} connection or response error") from None
 
