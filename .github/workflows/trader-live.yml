@@ -1,8 +1,22 @@
-name: ai-day-trader · CORE6 (simulering)
+name: ai-day-trader · DayPilot (simulering)
+run-name: DayPilot · ${{ inputs.mode }} · ${{ inputs.minutes }} min
 
-# Same manual entry point. No timers, no order client, no live credentials.
+# Manual only. Model trades in memory, no order API or live credentials.
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Dag følger børsøkten. Kontroll tester datakilder og AI én gang."
+        type: choice
+        options: [dag, kontroll, core6]
+        default: dag
+        required: true
+      minutes:
+        description: "Minutter mellom vurderinger i dagmodus"
+        type: choice
+        options: ["10", "5", "15"]
+        default: "10"
+        required: true
 
 permissions:
   contents: read
@@ -12,18 +26,57 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  core6:
+  first:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 330
+    outputs:
+      state: ${{ steps.pilot.outputs.state }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - name: Test regler og datakontroller
-        run: python3 -B -m unittest discover -s tests -p 'test_core6.py' -v
-      - name: Beregn CORE6 og sammenlign med SPY uten ordre
+      - name: Test beslutninger, grenser og data uten nett
+        run: |
+          python3 -B -m unittest discover -s tests -p 'test_daypilot.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_core6.py' -v
+      - name: CORE6 til sammenligning
+        if: inputs.mode != 'kontroll'
+        continue-on-error: ${{ inputs.mode == 'dag' }}
         env:
           PAPER_KEY: ${{ secrets.ALPACA_API_KEY }}
           PAPER_SECRET: ${{ secrets.ALPACA_SECRET_KEY }}
         run: python3 -I -B bot/core6.py
+      - name: DayPilot med IEX og nyheter
+        id: pilot
+        if: inputs.mode == 'dag' || inputs.mode == 'kontroll'
+        env:
+          PAPER_KEY: ${{ secrets.ALPACA_API_KEY }}
+          PAPER_SECRET: ${{ secrets.ALPACA_SECRET_KEY }}
+          PILOT_GROQ: ${{ secrets.GROQ_API_KEY_LIVE || secrets.GROQ_API_KEY }}
+          REVIEW: ${{ inputs.minutes }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          if [ "$MODE" = "kontroll" ]; then
+            python3 -I -u -B bot/daypilot.py check
+          else
+            python3 -I -u -B bot/daypilot.py first
+          fi
+
+  second:
+    needs: first
+    if: inputs.mode == 'dag' && needs.first.outputs.state != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 245
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Fortsett med samme posisjoner og tokenbudsjett frem til stengetid
+        env:
+          PAPER_KEY: ${{ secrets.ALPACA_API_KEY }}
+          PAPER_SECRET: ${{ secrets.ALPACA_SECRET_KEY }}
+          PILOT_GROQ: ${{ secrets.GROQ_API_KEY_LIVE || secrets.GROQ_API_KEY }}
+          REVIEW: ${{ inputs.minutes }}
+          BOOK: ${{ needs.first.outputs.state }}
+        run: python3 -I -u -B bot/daypilot.py second
