@@ -1,125 +1,29 @@
-name: ai-day-trader-LIVE
+name: ai-day-trader · CORE6 (simulering)
 
-# EKTE PENGER (liten live-konto, ca. 97 USD). Helt adskilt fra paper-boten: egne nøkler, egen state, egne grenser.
-# Startes bare for hånd. Tre sperrer må alle være oppfylt for at en ekte ordre sendes:
-#   1) repo-variabelen LIVE_TRADING_CONFIRMED = true
-#   2) inputen "dry_run" = false
-#   3) inputen "confirm" = JA-EKTE-PENGER
-# Ellers kjører boten som tørrkjøring (analyserer og logger, sender ingenting).
-# Automatisk daglig kjøring (cron under). Planlagte kjøringer er TØRRKJØRING helt til repo-variabelen
-# LIVE_TRADING_CONFIRMED settes til true; da handler de for ekte. Sett variabelen til noe annet (eller slett den) for å stoppe.
+# Same manual entry point. No timers, no order client, no live credentials.
 on:
-  schedule:
-    - cron: "10 13 * * 1-5"
-    - cron: "10 14 * * 1-5"
-    - cron: "5 19 * * 1-5"
-    - cron: "5 20 * * 1-5"
   workflow_dispatch:
-    inputs:
-      dry_run:
-        description: "true = bare analyser. false = send EKTE ordrer"
-        type: boolean
-        default: true
-      confirm:
-        description: "Skriv JA-EKTE-PENGER for å tillate ekte ordrer"
-        default: ""
-      round_minutes:
-        description: "Minutter mellom runder (standard 10)"
-        type: string
-        default: "10"
-      one_round:
-        description: "Kjør én runde og avslutt (test)"
-        type: boolean
-        default: true
+
+permissions:
+  contents: read
 
 concurrency:
   group: ai-day-trader-live
   cancel-in-progress: false
 
-permissions:
-  contents: read
-  issues: write
-
 jobs:
-  trade:
+  core6:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 358
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-          cache: pip
-      - run: pip install -r requirements.txt
-
-      - name: Dagens dato (New York)
-        id: day
-        run: echo "day=$(TZ=America/New_York date +%F)" >> "$GITHUB_OUTPUT"
-
-      - name: Hent dagens state
-        uses: actions/cache/restore@v4
-        with:
-          path: state
-          key: live-state-${{ steps.day.outputs.day }}-${{ github.run_id }}
-          restore-keys: live-state-${{ steps.day.outputs.day }}-
-
-      - name: Kjør live-boten
+          persist-credentials: false
+      - name: Test regler og datakontroller
+        run: python3 -B -m unittest discover -s tests -p 'test_core6.py' -v
+      - name: Beregn CORE6 og sammenlign med SPY uten ordre
         env:
-          ALPACA_API_KEY: ${{ secrets.ALPACA_LIVE_KEY }}
-          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_LIVE_SECRET }}
-          # Egen Groq-nøkkel hvis du har lagt inn GROQ_API_KEY_LIVE, ellers den vanlige (delt kvote)
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY_LIVE || secrets.GROQ_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          LIVE_TRADING: "true"
-          LIVE_CONFIRM: JA-EKTE-PENGER   # velger live-URL/-nøkkel; selve ordresendingen styres av DRY_RUN under
-          DRY_RUN: ${{ (vars.LIVE_TRADING_CONFIRMED != 'true' || (github.event_name == 'workflow_dispatch' && (inputs.dry_run || inputs.confirm != 'JA-EKTE-PENGER'))) && 'true' || 'false' }}
-          ONE_ROUND: ${{ (github.event_name == 'workflow_dispatch' && inputs.one_round) && 'true' || 'false' }}
-          # Grenser for en konto på ca. 97 USD
-          EXPECTED_EQUITY: "97"
-          EQUITY_TOLERANCE: "0.3"
-          LIVE_EQUITY_FLOOR: "85"
-          FRACTIONAL: "true"
-          # ORB-strategi (18.12): kode bestemmer, AI bare veto. Kun likvide ETF-er/mega-cap, maks 2 kjøp per dag.
-          STRATEGY: "orb"
-          ORB_UNIVERSE: "SPY,QQQ,SMH,NVDA"
-          ORB_MIN_RVOL: "1.0"
-          ORB_NO_ENTRY_BEFORE_CLOSE: "120"
-          ORB_COOLDOWN_MIN: "15"
-          ORB_MAX_SPREAD_PCT: "0.08"
-          ORB_VETO_SHADOW: "true"
-          ORB_MAX_TRADES: "3"
-          ORB_ENTRY_AFTER_OPEN: "15"
-          MAX_PRICE: "2000"
-          MIN_STOP_PCT: "0.6"
-          MAX_POSITION_USD: "45"
-          MAX_TOTAL_USD: "90"
-          MAX_POSITIONS: "2"
-          DAILY_LOSS_USD: "1.5"
-          ROUND_MINUTES: ${{ (github.event_name == 'workflow_dispatch' && inputs.round_minutes) || '10' }}
-          DAILY_TOKEN_BUDGET: "150000"
-          JOURNAL_DIR: journal-live
-          STATE_DIR: state
-        run: python -m bot.main
-
-      - name: Lagre dagens state
-        if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: state
-          key: live-state-${{ steps.day.outputs.day }}-${{ github.run_id }}
-
-      - name: Vis beslutningene
-        if: always()
-        run: |
-          if [ -f journal-live/decisions.jsonl ]; then
-            { echo '### Alle beslutninger'; echo '```'; cat journal-live/decisions.jsonl; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: live-journal-${{ github.run_id }}
-          path: journal-live/
-          if-no-files-found: ignore
-          retention-days: 90
+          PAPER_KEY: ${{ secrets.ALPACA_API_KEY }}
+          PAPER_SECRET: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: python3 -I -B bot/core6.py
