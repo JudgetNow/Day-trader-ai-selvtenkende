@@ -57,6 +57,23 @@ class PilotTests(unittest.TestCase):
         self.assertIsNone(d.features(rows+rows[:1],OP,t))
         self.assertIsNone(d.features(rows,OP,OP+timedelta(minutes=16)))
 
+    def test_partial_iex_history_and_ai_context(self):
+        rows = [candle(i,x) for i,x in enumerate([99.6,99.7,99.8,100.])]
+        bars = {s:rows for s in d.TICKERS}
+        bars["NVDA"] = rows[:1]+rows[2:]
+        diag=[]
+        with patch.object(d,"request",return_value={"bars":bars}):
+            feats=d.prices(OP,OP+timedelta(minutes=20),diag)
+        self.assertEqual(len(feats),3)
+        self.assertNotIn("NVDA",feats)
+        self.assertEqual(diag,["NVDA mangler 1 av 4 intervaller (første 09:35 ET)"])
+        reply={"choices":[{"message":{"content":json.dumps(view("HOLD"))}}]}
+        with patch.object(d,"request",return_value=reply) as req:
+            d.advise(opened(),feats,[],[])
+            msg=json.loads(req.call_args.kwargs["messages"][1]["content"])
+            self.assertEqual(msg["prices"]["NVDA"],
+                             {"held":True,"eligible":False,"missing_bars":True})
+
     def test_no_incomplete_quotes(self):
         response = {s:dict(latestQuote=dict(bp=100,ap=100.02,t=d.utc(AT))) for s in d.TICKERS}
         response["NVDA"]["latestQuote"]["ap"]=99
