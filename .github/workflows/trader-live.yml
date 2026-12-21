@@ -1,22 +1,27 @@
-name: ai-day-trader · DayPilot (simulering)
+name: ai-day-trader · DayPilot
 run-name: DayPilot · ${{ inputs.mode }} · ${{ inputs.minutes }} min
 
-# Manual only. Model trades in memory, no order API or live credentials.
+# Manual only. Live is isolated from simulation and requires a new owner dispatch.
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "Dag følger børsøkten. Kontroll tester datakilder og AI én gang."
+        description: "live = ekte penger. live-sjekk = kun lesing. dag = simulering."
         type: choice
-        options: [dag, kontroll, core6]
+        options: [dag, live-sjekk, live, kontroll, core6]
         default: dag
         required: true
       minutes:
-        description: "Minutter mellom vurderinger i dagmodus"
+        description: "Minutter mellom vurderinger"
         type: choice
         options: ["10", "5", "15"]
         default: "10"
         required: true
+      confirm:
+        description: "Kun for live. Skriv JA-EKTE-PENGER for å tillate handel i dag."
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -27,7 +32,7 @@ concurrency:
 
 jobs:
   first:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.mode == 'dag' || inputs.mode == 'kontroll' || inputs.mode == 'core6')
     runs-on: ubuntu-latest
     timeout-minutes: 330
     outputs:
@@ -80,3 +85,77 @@ jobs:
           REVIEW: ${{ inputs.minutes }}
           BOOK: ${{ needs.first.outputs.state }}
         run: python3 -I -u -B bot/daypilot.py second
+
+  alpaca:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.repository == 'JudgetNow/Day-trader-ai-selvtenkende' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      github.run_attempt == 1 && (inputs.mode == 'live' || inputs.mode == 'live-sjekk')
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    outputs:
+      resume: ${{ steps.broker.outputs.resume }}
+    steps:
+      - name: Kontroller start før tilgang til nøkler
+        env:
+          MODE: ${{ inputs.mode }}
+          CONFIRM: ${{ inputs.confirm }}
+          ENABLE: ${{ vars.LIVE_TRADING_CONFIRMED }}
+        run: |
+          if [ "$MODE" = "live" ] && { [ "$CONFIRM" != "JA-EKTE-PENGER" ] || [ "$ENABLE" != "true" ]; }; then
+            echo "::error::Live krever bekreftelse og aktivert handelsbryter."
+            exit 1
+          fi
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Test strategi og ordrelogikk uten tilgang til nøkler
+        run: |
+          python3 -B -m unittest discover -s tests -p 'test_daypilot*.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_core6.py' -v
+      - name: Alpaca med manuelle sperrer
+        id: broker
+        env:
+          LIVE_KEY: ${{ secrets.ALPACA_LIVE_KEY }}
+          LIVE_SECRET: ${{ secrets.ALPACA_LIVE_SECRET }}
+          PAPER_KEY: ${{ secrets.ALPACA_API_KEY }}
+          PAPER_SECRET: ${{ secrets.ALPACA_SECRET_KEY }}
+          PILOT_GROQ: ${{ inputs.mode == 'live' && (secrets.GROQ_API_KEY_LIVE || secrets.GROQ_API_KEY) || '' }}
+          ENABLE: ${{ vars.LIVE_TRADING_CONFIRMED }}
+          MODE: ${{ inputs.mode }}
+          REVIEW: ${{ inputs.minutes }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: python3 -I -B -u bot/daypilot_live.py first
+
+  alpaca-fortsett:
+    needs: alpaca
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.repository == 'JudgetNow/Day-trader-ai-selvtenkende' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      github.run_attempt == 1 && inputs.mode == 'live' && needs.alpaca.outputs.resume != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 245
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Test strategi og ordrelogikk uten tilgang til nøkler
+        run: |
+          python3 -B -m unittest discover -s tests -p 'test_daypilot*.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_core6.py' -v
+      - name: Avstem faktiske ordrer og fortsett til stengetid
+        id: broker
+        env:
+          LIVE_KEY: ${{ secrets.ALPACA_LIVE_KEY }}
+          LIVE_SECRET: ${{ secrets.ALPACA_LIVE_SECRET }}
+          PAPER_KEY: ${{ secrets.ALPACA_API_KEY }}
+          PAPER_SECRET: ${{ secrets.ALPACA_SECRET_KEY }}
+          PILOT_GROQ: ${{ inputs.mode == 'live' && (secrets.GROQ_API_KEY_LIVE || secrets.GROQ_API_KEY) || '' }}
+          ENABLE: ${{ vars.LIVE_TRADING_CONFIRMED }}
+          MODE: ${{ inputs.mode }}
+          REVIEW: ${{ inputs.minutes }}
+          CONFIRM: ${{ inputs.confirm }}
+          CONTINUE_SESSION: ${{ needs.alpaca.outputs.resume }}
+        run: python3 -I -B -u bot/daypilot_live.py second
