@@ -152,7 +152,7 @@ def features(rows, opening, at):
                 trend_open=close/b[0][0]-1, setup=setup, width=width)
 
 
-def prices(op, at):
+def prices(op, at, diagnostics=None):
     payload = request("bars", symbols=",".join(TICKERS), start=utc(op), end=utc(at),
                       timeframe="5Min", feed="iex", adjustment="raw", limit=10000)
     if payload.get("next_page_token"):
@@ -160,11 +160,21 @@ def prices(op, at):
     found = {}
     for s in TICKERS:
         try:
-            f = features(payload["bars"].get(s, []), op, at)
+            bars = payload["bars"].get(s, [])
+            f = features(bars, op, at)
             if f:
                 found[s] = f
-        except (ValueError, TypeError, KeyError):
-            continue
+            elif diagnostics is not None:
+                expected = int((at-op).total_seconds()//300)
+                actual = {timestamp(r["t"]) for r in bars}
+                missing = [op+timedelta(minutes=i*5) for i in range(expected)
+                           if op+timedelta(minutes=i*5) not in actual]
+                diagnostics.append(f"{s} mangler {len(missing)} av {expected} intervaller "
+                                   f"(første {missing[0]:%H:%M} ET)" if missing
+                                   else f"{s} ugyldig prisserie")
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            if diagnostics is not None:
+                diagnostics.append(f"{s} ugyldig prisserie")
     return found
 
 
@@ -213,7 +223,8 @@ company-specific surprises from generic commentary. Check recency, direction,
 price confirmation, volume, benchmark and sector risk. Use BUY only for an
 eligible bullish setup. No relevant news means no catalyst. Prefer WAIT when
 conflicting or marginal. For held tickers only use HOLD or EXIT. Allow EXIT
-on material adverse news or weakening trend. No shorting. Choose one reason
+on material adverse news or weakening trend. Missing bars forbid BUY. Never
+infer a price trend from missing bars. No shorting. Choose one reason
 per ticker. All returns are percentages. Output only the specified JSON."""
 
 
@@ -234,6 +245,12 @@ def advise(state, feats, eligible, news):
                    "open_pct":round(100*f["trend_open"],3), "last15_pct":round(100*f["trend15"],3),
                    "vs_vwap_pct":round(100*(f["close"]/f["vwap"]-1),3),
                    "volume_vs_recent":round(f["volume"],2)}
+    for s in TICKERS:
+        p = state["pos"].get(s)
+        if s not in tape:
+            tape[s] = {"held":bool(p), "eligible":False, "missing_bars":True}
+        elif p:
+            tape[s]["last_close_vs_entry_pct"] = round(100*(feats[s]["close"]/p["entry"]-1),3)
     prompt = json.dumps({"prices":tape, "news":news}, ensure_ascii=False, separators=(",",":"))
     reserve = 3000 + len(prompt.encode())
     if state["calls"] >= CALL_LIMIT or state["tokens"] + reserve > TOKEN_LIMIT:
@@ -386,6 +403,8 @@ def review(state, op, end):
     tracked = list(state["pos"])
     news = headlines(at)
     note = f'{len(feats)}/4 complete bars · {len(book)}/4 fresh quotes · {len(news)} news'
+    if len(feats) < len(TICKERS):
+        note += " · incomplete " + ",".join(s for s in TICKERS if s not in feats)
     if state["stale"]:
         log(state, at, "SKIP · no fresh bid for " + ",".join(state["stale"]))
     if "SPY" in feats:
@@ -453,7 +472,8 @@ def check():
     at = now()
     old = [r for r in hours(at.date()) if r["date"] < str(at.date())]
     op, end = times(old[-1])
-    feats = prices(op, end)
+    diagnostics = []
+    feats = prices(op, end, diagnostics)
     if "SPY" not in feats:
         raise Unavailable("SPY history incomplete")
     quotes()  # premarket quotes can be absent
@@ -462,6 +482,7 @@ def check():
     advise(state, feats, [], items)
     report(f"## Datakontroll bestått · ingen ordre\n\n"
            f"Forrige økt {op.date()}. Komplette prisserier {len(feats)}/4. "
+           f"{'. '.join(diagnostics)+'. ' if diagnostics else ''}"
            f"Kalender, kurstjeneste og nyhetstjeneste svarte. {len(items)} ferske artikler. "
            f"Groq returnerte gyldig format med {state['tokens']} tokens. "
            "Denne kontrollen følger ikke markedet resten av dagen.")
